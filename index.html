@@ -3567,7 +3567,7 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v111';
+const APP_VERSION='v112';
 const SY_ESQUEMA=3;
 const SY_DEV_KEY='syccoro_device';
 const SY_TOMBS_KEY='syccoro_sync_tombs';
@@ -8782,6 +8782,9 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
    No toca el cálculo ni el carrito: solo lee la referencia.
    v111 · MapaMundi: sus fotos no tienen acabado y llevan el hemisferio delante del color
    (40-MM20NA = norte, amarillo · 40-MM20SB = sur, blanco). El índice las trae aparte, en «s».
+   v112 · Varios almacenes de fotos: el índice dice en cuál está cada modelo («bases» + «b» del modelo;
+   sin «b», el almacén 1 = syccoro-img). Así las fotos pueden repartirse en syccoro-img-2, -3… o mudarse
+   a otro alojamiento cambiando solo el índice, sin otra versión de la calculadora.
    ═══════════════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
@@ -8911,10 +8914,21 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
     var n = parseInt(a, 10);
     return arr.slice().sort(function(p, q){ return (Math.abs(parseInt(p, 10) - n) - Math.abs(parseInt(q, 10) - n)) || (parseInt(p, 10) - parseInt(q, 10)); })[0];
   }
+  /* v112 · Almacén del modelo: idx.mod.bases[info.b], o el 1 si el modelo no trae «b».
+     Un almacén que el índice no sabe dónde está devuelve null: mejor sin foto que con la foto rota. */
+  var RX_BASE = /^https:\/\/[^\s"'<>\\]+\/$/;
+  function baseDe(info){
+    var k = (info && info.b != null) ? String(info.b) : '1';
+    var b = (idx.mod && idx.mod.bases && Object.prototype.hasOwnProperty.call(idx.mod.bases, k)) ? idx.mod.bases[k] : null;
+    if(typeof b === 'string' && RX_BASE.test(b)) return b;
+    return k === '1' ? BASE : null;
+  }
   function rendersPara(rn){
     if(rn && !rn.serie && idx.mod && idx.mod.s && idx.mod.s[rn.modelo]) return rendersSinAcabado(rn, idx.mod.s[rn.modelo]);   // v111 · MapaMundi
     var info = (rn && !rn.serie && idx.mod && idx.mod.m) ? idx.mod.m[rn.modelo] : null;
     if(!info) return null;
+    var base = baseDe(info);                       // v112
+    if(!base) return null;
     var mod = rn.modelo;
     var plata = rn.metal ? (rn.metal === 'ag') : (typeof S !== 'undefined' && S && S.metal === 'ag');
     function existe(a, c, x){ return info.f ? info.f.indexOf(a + c + '-' + x) >= 0 : (info.a.indexOf(a) >= 0 && info.c.indexOf(c) >= 0 && info.x.indexOf(x) >= 0); }
@@ -8934,7 +8948,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
       var k = a1 + c1 + '-' + x1;
       if(visto[k] || !existe(a1, c1, x1)) return;
       visto[k] = 1;
-      lista.push({tipo:'render', url:BASE + mod + '/' + a1 + '-' + mod + c1 + '-' + x1 + '.webp', mod:mod, a:a1, c:c1, x:x1, principal:!!principal});
+      lista.push({tipo:'render', url:base + mod + '/' + a1 + '-' + mod + c1 + '-' + x1 + '.webp', mod:mod, a:a1, c:c1, x:x1, principal:!!principal});
     }
     add(a, c, x, true);
     info.x.forEach(function(x1){ add(a, c, x1); });
@@ -8946,6 +8960,8 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
      En el índice van aparte, en «s»: a = anchos, h = hemisferios (N norte · S sur), c = colores,
      f = combinaciones (ancho+hemisferio+color) solo si no existen todas. */
   function rendersSinAcabado(rn, info){
+    var base = baseDe(info);                       // v112
+    if(!base) return null;
     var mod = rn.modelo;
     var plata = rn.metal ? (rn.metal === 'ag') : (typeof S !== 'undefined' && S && S.metal === 'ag');
     function existe(a, h, c){ return info.f ? info.f.indexOf(a + h + c) >= 0 : (info.a.indexOf(a) >= 0 && info.h.indexOf(h) >= 0 && info.c.indexOf(c) >= 0); }
@@ -8965,7 +8981,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
       var k = a1 + h1 + c1;
       if(visto[k] || !existe(a1, h1, c1)) return;
       visto[k] = 1;
-      lista.push({tipo:'render', url:BASE + mod + '/' + a1 + '-' + mod + h1 + c1 + '.webp', mod:mod, a:a1, h:h1, c:c1, x:'', principal:!!principal});
+      lista.push({tipo:'render', url:base + mod + '/' + a1 + '-' + mod + h1 + c1 + '.webp', mod:mod, a:a1, h:h1, c:c1, x:'', principal:!!principal});
     }
     add(a, h, c, true);
     info.h.forEach(function(h1){ add(a, h1, c); });                                    // el otro hemisferio
