@@ -3569,12 +3569,12 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v115';
+const APP_VERSION='v116';   /* v116 · la separación también alrededor del aro (configuradores v0.6.6 y v0.5.6) */
 /* v115 · Separación entre piedras de los configuradores v0.6.5 y v0.5.5 (cfg.engSep, mm de piedra a piedra; la de serie,
    0,5 mm, no viaja): «juntas» o «separadas 2 mm», solo con piedras en fila, en diagonal o salteadas. Solo texto */
 function proSepTxt(c){
   c=c||{}; var v=+c.engSep; if(c.engSep==null || !isFinite(v) || v===0.5) return '';
-  if(['l3','l5','d3','d5','z7'].indexOf(c.engDist||c.diamDist||c.circDist)===-1) return '';
+  if(['l3','l5','d3','d5','z7','aro'].indexOf(c.engDist||c.diamDist||c.circDist)===-1) return '';
   return v===0 ? 'juntas' : 'separadas '+String(v).replace('.',',')+' mm';
 }
 const SY_ESQUEMA=3;
