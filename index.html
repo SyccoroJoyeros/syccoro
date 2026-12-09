@@ -3510,7 +3510,8 @@ const condText = p.esStock
   ? ['Alianza de Servicio Express disponible en stock.',
      'El peso indicado es el peso real de cada alianza.',
      'El precio definitivo se calcula con la cotizacion del oro del dia.',
-     'Plazo orientativo de entrega: 24-48 h (sujeto a disponibilidad).',
+     'Plazo orientativo de entrega: 24/48 h en dias laborables, sujeto a disponibilidad, horario de recepcion del pedido y servicio de transporte.',
+     'Los pedidos recibidos despues del horario de expedicion se enviaran el siguiente dia laborable. Las entregas en sabado estan sujetas a disponibilidad del transportista y pueden conllevar un suplemento.',
      'Presupuesto valido durante la semana de la fecha de calculo.']
   : p.esPVP
   ? ['Fabricacion personalizada segun la configuracion seleccionada.',
@@ -3569,7 +3570,8 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v116';   /* v116 · la separación también alrededor del aro (configuradores v0.6.6 y v0.5.6) */
+const APP_VERSION='v117';   /* v117 · Express en 24/48 h, con la fórmula de toda la web (PDF de stock y emails al profesional) */
+/* v116 · la separación también alrededor del aro (configuradores v0.6.6 y v0.5.6) */
 /* v115 · Separación entre piedras de los configuradores v0.6.5 y v0.5.5 (cfg.engSep, mm de piedra a piedra; la de serie,
    0,5 mm, no viaja): «juntas» o «separadas 2 mm», solo con piedras en fila, en diagonal o salteadas. Solo texto */
 function proSepTxt(c){
@@ -6387,7 +6389,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
           +'Buenas noticias: tu pedido Alianzas Express '+(p.webNumero||'')+' está CONFIRMADO y en preparación.\n\n'
           +'Producto: media caña lisa oro amarillo 18K, 3,0 x 0,85 mm, brillo\nTallas:\n'+lin+'\n'
           +'Total: '+uds+(uds===1?' alianza':' alianzas')+'\n\n'
-          +'Saldrá hacia tu joyería en un plazo de 24-72 h según destino.\n'+pie };
+          +'Plazo orientativo de entrega: 24/48 h en días laborables, sujeto a disponibilidad, horario de recepción del pedido y servicio de transporte.\n'+pie };   // v117
     }
     return { asunto:'Syccoro · pedido '+(p.webNumero||'')+' confirmado y en fabricación',
       texto:'Hola'+quien+':\n\n'
@@ -6859,7 +6861,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
         db.collection('mail').add({ to:[p.webEmail],
           message:{ subject:'Syccoro · pedido Express '+(p.webNumero||'')+' enviado',
             text:'Hola'+quien+':\n\nTu pedido Alianzas Express '+(p.webNumero||'')+' ya está EN CAMINO hacia tu joyería.\n\nTallas:\n'+lin
-              +'\n\nEntrega estimada: 24-72 h según destino, con envío asegurado.\n'
+              +'\n\nEntrega estimada: 24/48 h en días laborables, según el servicio de transporte, con envío asegurado.\n'   // v117
               +'Cualquier cosa, escríbenos a alianzas@syccoro.es o llámanos al 916 048 581.\n\n'
               +'Gracias por confiar en Syccoro.\nSyccoro Alianzas · L-V 8:00-20:00' }
         }).then(function(){ mostrarToast('📤 Enviado: profesional avisado por email.'); })
