@@ -3569,7 +3569,14 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v114';
+const APP_VERSION='v115';
+/* v115 · Separación entre piedras de los configuradores v0.6.5 y v0.5.5 (cfg.engSep, mm de piedra a piedra; la de serie,
+   0,5 mm, no viaja): «juntas» o «separadas 2 mm», solo con piedras en fila, en diagonal o salteadas. Solo texto */
+function proSepTxt(c){
+  c=c||{}; var v=+c.engSep; if(c.engSep==null || !isFinite(v) || v===0.5) return '';
+  if(['l3','l5','d3','d5','z7'].indexOf(c.engDist||c.diamDist||c.circDist)===-1) return '';
+  return v===0 ? 'juntas' : 'separadas '+String(v).replace('.',',')+' mm';
+}
 const SY_ESQUEMA=3;
 const SY_DEV_KEY='syccoro_device';
 const SY_TOMBS_KEY='syccoro_sync_tombs';
@@ -6714,6 +6721,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
       var c=(l&&l.cfg)?l.cfg:{}; var sub=[];
       if(c.diamQty>0 && c.diamDist && ENG_DIST_NOM[c.diamDist]) sub.push(c.diamQty+' diam. '+ENG_DIST_NOM[c.diamDist]);
       if(c.circQty>0 && c.circDist && ENG_DIST_NOM[c.circDist]) sub.push(c.circQty+' circ. '+ENG_DIST_NOM[c.circDist]);
+      { var _sp=proSepTxt(c); if(_sp) sub.push(_sp); }   // v115 · la separación entre piedras
       { var _ex=proEngExtra(c); if(_ex.length) sub.push('además '+_ex.map(function(x){ return x.qty+(x.tipo==='circ'?' circ. ':' diam. ')+String(x.size).replace('.',',')+' ct'; }).join(' + ')); }
       if(String(c.engasteTxt||'').trim()) sub.push('«'+String(c.engasteTxt).trim()+'»');
       if(sub.length) partes.push((p.webLineas.length>1?('A'+(i+1)+': '):'')+sub.join(' · '));
@@ -7988,7 +7996,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
     c=c||{};
     if(!(c.diamQty>0) && !(c.circQty>0) && !proEngExtra(c).length) return '';
     var partes=[];
-    if(c.engDist && ENG_DIST_NOM[c.engDist]) partes.push(ENG_DIST_NOM[c.engDist]);
+    if(c.engDist && ENG_DIST_NOM[c.engDist]) partes.push(ENG_DIST_NOM[c.engDist]+(proSepTxt(c) ? ', '+proSepTxt(c) : ''));   // v115 · con su separación
     else{
       if(c.diamQty>0 && c.diamDist && ENG_DIST_NOM[c.diamDist]) partes.push((c.circQty>0?'diamantes ':'')+ENG_DIST_NOM[c.diamDist]);
       if(c.circQty>0 && c.circDist && ENG_DIST_NOM[c.circDist] && !(c.diamQty>0 && c.circDist===c.diamDist)) partes.push((c.diamQty>0?'circonitas ':'')+ENG_DIST_NOM[c.circDist]);
