@@ -1498,7 +1498,8 @@ function detectarHechuraDesdeRef(raw){
 
   // ── Nombres descriptivos ──────────────────────────────────────────────────
   const NOMBRE_COLOR = {A:'Amarillo',R:'Rosa',B:'Blanco',N:'Rodio Negro'};
-  const NOMBRE_ACAB  = {B:'Brillo',R:'Rayado suave',N:'Rayado fuerte',D:'Diamantado',E:'Esmeril',H:'Arenado',L:'Láser',G:'Granulado'};
+  /* v114 · L = arenado suave, como en la web, el visor y la Biblioteca (antes decía «Láser») */
+  const NOMBRE_ACAB  = {B:'Brillo',R:'Rayado suave',N:'Rayado fuerte',D:'Diamantado',E:'Esmeril',H:'Arenado',L:'Arenado suave',G:'Granulado'};
   const MODELO_LISO  = new Set(['400','040']);
 
   // ── Determinar hechura ────────────────────────────────────────────────────
@@ -3568,7 +3569,7 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v113';
+const APP_VERSION='v114';
 const SY_ESQUEMA=3;
 const SY_DEV_KEY='syccoro_device';
 const SY_TOMBS_KEY='syccoro_sync_tombs';
@@ -8789,6 +8790,9 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
    v112 · Varios almacenes de fotos: el índice dice en cuál está cada modelo («bases» + «b» del modelo;
    sin «b», el almacén 1 = syccoro-img). Así las fotos pueden repartirse en syccoro-img-2, -3… o mudarse
    a otro alojamiento cambiando solo el índice, sin otra versión de la calculadora.
+   v114 · Los 22 modelos del visor 3D que aún no tienen foto de fábrica (040, 068, 069, 074, 075, 077, 078, 079, 090,
+   091, 092, 093, 096, 097, 098, 099, 170, 176, 191, 330, 373 y 400): el índice los trae en el almacén «v»
+   (syccoro-img/visor3d/) con la marca v3d, y aquí se rotulan «Visor 3D», no «Render».
    ═══════════════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
@@ -8796,7 +8800,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
   var URL_CAT = BASE + 'catalogo-antiguo/indice.json';
   var URL_MOD = BASE + 'indices/modelos.json';
   var COLOR = {A:'Amarillo', B:'Blanco', R:'Rosa', N:'Rodio negro'};
-  var ACAB = {B:'Brillo', R:'Rayado suave', N:'Rayado fuerte', D:'Diamantado', E:'Esmeril', H:'Arenado', L:'Láser', G:'Granulado'};
+  var ACAB = {B:'Brillo', R:'Rayado suave', N:'Rayado fuerte', D:'Diamantado', E:'Esmeril', H:'Arenado', L:'Arenado suave', G:'Granulado'};   // v114 · L = arenado suave
   var MAX_RENDERS = 14;
   var RX_ANT = /^(SBL|SRL|SGI|SL|ST|SB|SA|SR|ZA|ZB|VA|VB|VT)-?([A-Z0-9]{2,6})$/;
 
@@ -8952,7 +8956,8 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
       var k = a1 + c1 + '-' + x1;
       if(visto[k] || !existe(a1, c1, x1)) return;
       visto[k] = 1;
-      lista.push({tipo:'render', url:base + mod + '/' + a1 + '-' + mod + c1 + '-' + x1 + '.webp', mod:mod, a:a1, c:c1, x:x1, principal:!!principal});
+      lista.push({tipo:'render', url:base + mod + '/' + a1 + '-' + mod + c1 + '-' + x1 + '.webp', mod:mod, a:a1, c:c1, x:x1, principal:!!principal,
+                  v3d:!!info.v3d});   // v114 · imagen del visor 3D (modelo sin foto de fábrica): el índice la marca con v3d
     }
     add(a, c, x, true);
     info.x.forEach(function(x1){ add(a, c, x1); });
@@ -9101,8 +9106,8 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
     var alt, carga = i < 2 ? 'eager' : 'lazy';
     if(it.tipo === 'render'){
       var det = it.h ? (it.h === 'S' ? 'Hemisferio sur' : 'Hemisferio norte') : acabTxt(it.x);   // v111 · MapaMundi: hemisferio en vez de acabado
-      alt = 'Render ' + it.mod + ' · ' + anchoTxt(it.a) + ' · ' + colorTxt(it.c) + ' · ' + det;
-      cap = '<span class="vm-tag">Render</span><b>' + esc(it.mod) + '</b> · ' + esc(anchoTxt(it.a)) + ' · ' + esc(colorTxt(it.c)) + ' · ' + esc(det);
+      alt = (it.v3d ? 'Imagen del visor 3D ' : 'Render ') + it.mod + ' · ' + anchoTxt(it.a) + ' · ' + colorTxt(it.c) + ' · ' + det;
+      cap = '<span class="vm-tag">' + (it.v3d ? 'Visor 3D' : 'Render') + '</span><b>' + esc(it.mod) + '</b> · ' + esc(anchoTxt(it.a)) + ' · ' + esc(colorTxt(it.c)) + ' · ' + esc(det);
       if(it.nota) cap += '<br>' + it.nota;
     } else {
       var t = it.t;
@@ -9174,6 +9179,8 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
       if(rend.pedido && rend.exacta) p0.nota = '<span class="vm-ok">✓ La combinación pedida</span>';
       else if(rend.pedido) p0.nota = '<span class="vm-aprox">≈ La más parecida que hay</span> (no hay render de la combinación exacta)';
       if(rend.plata) p0.nota = 'Plata: se enseña el render en oro blanco (orientativo).';
+      /* v114 · los modelos del visor 3D aún no tienen foto de fábrica: se dice siempre */
+      if(p0.v3d) p0.nota = (p0.nota ? p0.nota + '<br>' : '') + 'Imagen del visor 3D: este modelo aún no tiene foto de fábrica.';
     }
     var primeroAntiguo = !!ant || balds.some(function(b){ return b.rango === 0; });
     if(primeroAntiguo) lista = balds.concat(rend ? rend.lista : []);
