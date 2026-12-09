@@ -2878,7 +2878,8 @@ function initSelects(){const ts=document.getElementById('talla');for(let t=6;t<=
 const as=document.getElementById('ancho');for(let a=2;a<=10;a+=0.5){const o=document.createElement('option');o.value=a;o.textContent=a.toFixed(1)+' mm'+(a>6?' ★':'');if(a===4.0)o.selected=true;as.appendChild(o);}
 buildGrosores();}
 function buildGrosores(){if(S.metal==='ag'){const gs=document.getElementById('grosor');const prev=parseFloat(S.grosorCustom||S.grosor)||1.0;gs.innerHTML='';[1.0,1.5,1.8].forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=g.toFixed(2)+' mm';gs.appendChild(o);});const available=[1.0,1.5,1.8];gs.value=available.includes(prev)?prev:1.0;S.grosor=parseFloat(gs.value);S.grosorCustom=null;document.getElementById('gcustomDiv').style.display='none';return;}
-const gs=document.getElementById('grosor');const prevCustom=S.grosorCustom;const prev=parseFloat(prevCustom||S.grosor)||1.0;gs.innerHTML='';const esMC=MC.some(p=>p.trim().toUpperCase()===S.perfil.trim().toUpperCase());GROSORES_STD.forEach(g=>{if(g===0.70&&!(esMC&&S.ancho<=3))return;if(g===0.85&&esMC&&S.ancho>=5)return;const o=document.createElement('option');o.value=g;o.textContent=g.toFixed(2)+' mm';gs.appendChild(o);});const oO=document.createElement('option');oO.value=OTROS;oO.textContent='Otro…';gs.appendChild(oO);const vals=Array.from(gs.options).filter(o=>o.value!==OTROS).map(o=>parseFloat(o.value));if(vals.includes(prev)){gs.value=prev;S.grosor=prev;S.grosorCustom=null;document.getElementById('gcustomDiv').style.display='none';}else if(prevCustom||!vals.includes(prev)){// Valor custom o no estándar: seleccionar 'Otro…' y restaurar
+const gs=document.getElementById('grosor');const prevCustom=S.grosorCustom;const prev=parseFloat(prevCustom||S.grosor)||1.0;gs.innerHTML='';const esMC=MC.some(p=>p.trim().toUpperCase()===S.perfil.trim().toUpperCase());const bP=S.perfil.trim().toUpperCase();GROSORES_STD.forEach(g=>{if(g===0.70&&!((esMC||bP==='BASE RECTA'||bP==='BASE GOTA')&&S.ancho<=3))return;   /* v113 · también la plana y la gota lisas */
+if(g===0.85&&esMC&&S.ancho>=5)return;const o=document.createElement('option');o.value=g;o.textContent=g.toFixed(2)+' mm';gs.appendChild(o);});const oO=document.createElement('option');oO.value=OTROS;oO.textContent='Otro…';gs.appendChild(oO);const vals=Array.from(gs.options).filter(o=>o.value!==OTROS).map(o=>parseFloat(o.value));if(vals.includes(prev)){gs.value=prev;S.grosor=prev;S.grosorCustom=null;document.getElementById('gcustomDiv').style.display='none';}else if(prevCustom||!vals.includes(prev)){// Valor custom o no estándar: seleccionar 'Otro…' y restaurar
 gs.value=OTROS;S.grosor=prev;S.grosorCustom=prev;document.getElementById('gcustomDiv').style.display='flex';const ci=document.getElementById('grosorCustom');if(ci)ci.value=prev.toFixed(2);}else{gs.value=vals.includes(1.0)?1.0:vals[0];S.grosor=parseFloat(gs.value);S.grosorCustom=null;document.getElementById('gcustomDiv').style.display='none';}}
 function updateConfortUI(){const g=S.grosorCustom||S.grosor;const confortMinUI=S.metal==='ag'?1.5:1.15;const ok=g>=confortMinUI;document.getElementById('confortBlocked').style.display=ok?'none':'flex';document.getElementById('tgConfort').style.display=ok?'flex':'none';document.getElementById('grosorActual').textContent=g.toFixed(2)+' mm';if(!ok&&S.confort){S.confort=false;document.getElementById('ckConfort').textContent='';document.getElementById('tgConfort').classList.remove('on');}}
 
@@ -3133,7 +3134,7 @@ lastResult={
   engDesc:engDesc
 };
 updateDeskResult();}
-function calcOro(p18,p9){clearW();const g=S.grosor,a=S.ancho;const esMC=MC.some(p=>p.trim().toUpperCase()===S.perfil.trim().toUpperCase());if(g===0.70&&!(esMC&&a<=3)){showR('Grosor 0,70 mm: solo en Media Caña Lisa · anchos 2–3 mm.');return;}
+function calcOro(p18,p9){clearW();const g=S.grosor,a=S.ancho;const esMC=MC.some(p=>p.trim().toUpperCase()===S.perfil.trim().toUpperCase());const bP=S.perfil.trim().toUpperCase();if(g===0.70&&!((esMC||bP==='BASE RECTA'||bP==='BASE GOTA')&&a<=3)){showR('Grosor 0,70 mm: solo en las lisas (media caña, plana y gota) · anchos 2–3 mm.');return;}   /* v113 */
 if(g===0.85&&esMC&&a>=5){showR('Media Caña: grosor mínimo para '+a+' mm es 1,00 mm.');return;}
 const pr=getPeso(S.perfil,S.talla,a,g,S.metal);if(!pr){showR('Sin datos para esta combinación.');return;}
 const peso=pr.p;const hr=hechRate(S.hechura,S.metal,peso);let rG=g===0.85?1.50:g===0.70?2.25:0;let rateStr=S.metal.toUpperCase()+' · '+hr.toFixed(2)+'€/g';if(rG>0)rateStr=S.metal.toUpperCase()+' · '+hr.toFixed(2)+'€/g + sup.grosor '+rG.toFixed(2)+'€/g = '+(hr+rG).toFixed(2)+'€/g';if(peso>50)rateStr+=' (tarifa >50g)';if(pr.extrap)rateStr+=' · ancho extrapolado ★';set('hechRate',rateStr);set('pesoBadge','Peso aprox: '+peso.toFixed(3)+'g · T'+S.talla+' · '+a+'mm × '+parseFloat(g.toFixed(2))+'mm'+(pr.extrap?' ★':''));const warns=[];if(pr.extrap)warns.push('★ Ancho >6mm: peso estimado por extrapolación (+0,3% margen conservador).');if(pr.interp&&!pr.extrap)warns.push('ℹ Peso interpolado (grosor no estándar).');if(warns.length){const w=document.getElementById('wY');w.innerHTML=warns.join('<br>');w.style.display='';}
@@ -3567,7 +3568,7 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v112';
+const APP_VERSION='v113';
 const SY_ESQUEMA=3;
 const SY_DEV_KEY='syccoro_device';
 const SY_TOMBS_KEY='syccoro_sync_tombs';
@@ -8045,7 +8046,10 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
       var perfil=REF_PERFIL[c.modelo];
       if(!perfil) return {error:'modelo '+c.modelo+' sin tabla de peso (perfil no encontrado)'};
       var esMC=MC.some(function(pf){ return pf.trim().toUpperCase()===perfil.trim().toUpperCase(); });
-      if(g===0.70 && !(esMC && ancho<=3)) return {error:'grosor 0,70mm no válido para '+perfil+' · '+ancho+'mm'};
+      /* v113 · 0,70: las tres lisas (400, 330 y 040) de 2 a 3 mm (Jorge, 9/12) y, mientras los configuradores de
+         producción lo sigan ofreciendo, cualquier base de media caña hasta 3,0 mm, como antes */
+      var lisa070=['400','330','040'].indexOf(String(c.modelo))!==-1;
+      if(g===0.70 && !((esMC || lisa070) && ancho<=3)) return {error:'grosor 0,70mm no válido para '+perfil+' · '+ancho+'mm'};
       if(g===0.85 && esMC && ancho>=5) return {error:'media caña: grosor mínimo para '+ancho+'mm es 1,00mm'};
       if(!cot) return {sinCotiz:true};
       var metalLc=(String(c.metal||'18K').toUpperCase()==='9K')?'9k':'18k';
