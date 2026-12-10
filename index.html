@@ -3584,7 +3584,8 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v120';   /* v120 · plazos a medida: 10-20 dias, y 20-30 con engastes o en encargos y grabados especiales; fecha concreta con prioridad; urgente con suplemento por pieza (Jorge, 10/12) */
+const APP_VERSION='v121';   /* v121 · aviso de cotización: un pedido del configurador profesional cuya cotización del oro no es la que tenía la web a esa hora (tarifas/actual y config/historialAdmin) no entra solo: sale «NO CUADRA» y se marca a mano (Jorge, 10/12) */
+/* v120 */   /* v120 · plazos a medida: 10-20 dias, y 20-30 con engastes o en encargos y grabados especiales; fecha concreta con prioridad; urgente con suplemento por pieza (Jorge, 10/12) */
 /* v119 */   /* v119 · las tres gotas de 5 a 6 mm con el mismo factor que de 2 a 4,5 (ver la nota de peso1mm_any) */
 /* v118 */   /* v118 · peso por encima de 6 mm de ancho y de 1,8 mm de alto (ver peso1mm_any) y la talla 36 de Base gota con 2 líneas (2–4,5 mm) */
 /* v117 */   /* v117 · Express en 24/48 h, con la fórmula de toda la web (PDF de stock y emails al profesional) */
@@ -8128,12 +8129,105 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
       }};
     }catch(e){ return {error:'error calculando ('+((e&&e.message)||e)+')'}; }
   }
+  /* v121 · ¿COTIZACIÓN DE VERDAD? (Jorge, 10/12, tras la auditoría). El pedido trae la cotización del oro
+     con la que el configurador calculó sus importes, y la calculadora los recalcula con ESA cotización: si
+     alguien la cambiase en su navegador antes de enviar, todo cuadraría con una cotización falsa. Por eso se
+     compara con la que tenía la web a la hora del pedido: tarifas/actual (la de hoy) y config/historialAdmin
+     (cada cambio con su hora, desde que el panel los anota). Si no coincide, el pedido no entra solo: sale
+     «NO CUADRA» con las dos cifras y hay que marcarlo a mano. Solo lee: no escribe nada en la web. */
+  var PRO_COTIZ_WEB=null;
+  var PRO_COTIZ_DESDE=Date.UTC(2026,11,10,1,30);   /* el panel anota los cambios desde el 10/12/2026, 2:30 (panel v0.6.8) */
+  var PRO_COTIZ_SEMANA=7*864e5;
+  function proCotizNum(x){
+    if(x==null || x==='') return null;
+    var n=parseFloat(String(x).replace(',','.'));
+    return (isFinite(n) && n>0) ? n : null;
+  }
+  function proCotizTxt(v){ return v==null ? '—' : Number(v).toFixed(2).replace('.',',')+' €/g'; }
+  function proCotizCuando(t){
+    try{ var d=new Date(t); return d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})+' a las '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}); }
+    catch(e){ return '—'; }
+  }
+  /* Lee la cotización de la web y sus cambios. Nunca falla: si no puede leer, lo deja dicho en PRO_COTIZ_WEB.error. */
+  function proCotizCargar(){
+    if(!db){ PRO_COTIZ_WEB={error:'sin conexión con la web'}; return Promise.resolve(PRO_COTIZ_WEB); }
+    return Promise.all([
+      db.collection('tarifas').doc('actual').get(),
+      db.collection('config').doc('historialAdmin').get()
+    ]).then(function(rs){
+      var t=rs[0].exists ? (rs[0].data()||{}) : {};
+      var h=rs[1].exists ? (rs[1].data()||{}) : {};
+      var ent=Array.isArray(h.entradas) ? h.entradas : [];
+      var cambios=[], minTs=Infinity;
+      ent.forEach(function(e){
+        if(!e || typeof e.ts!=='number' || !isFinite(e.ts)) return;
+        if(e.ts<minTs) minTs=e.ts;
+        (Array.isArray(e.cambios) ? e.cambios : []).forEach(function(c){
+          if(c && /^cotizaci\S{1,2}n del oro fino$/i.test(String(c.e||'').trim())) cambios.push({ts:e.ts, a:proCotizNum(c.a), d:proCotizNum(c.d)});
+        });
+      });
+      cambios.sort(function(x,y){ return x.ts-y.ts; });
+      var desde=PRO_COTIZ_DESDE;
+      if(ent.length>=200 && isFinite(minTs)) desde=Math.max(desde, minTs);   /* el panel guarda los 200 últimos: lo anterior ya no está */
+      PRO_COTIZ_WEB={actual:proCotizNum(t.oro && t.oro.fino), cambios:cambios, desde:desde, leido:Date.now()};
+      return PRO_COTIZ_WEB;
+    }).catch(function(err){
+      PRO_COTIZ_WEB={error:traducirError(err)};
+      return PRO_COTIZ_WEB;
+    });
+  }
+  /* Hora del pedido: la suya en la web; si no se sabe (un JSON sin pedido en la web), el día de su número
+     (WP-AAMMDD-…), y entonces vale cualquier cotización que la web tuviera ese día. */
+  function proCotizMomento(doc, t){
+    if(typeof t==='number' && isFinite(t) && t>0) return {t:t, dia:false};
+    try{ if(doc && doc.creado && typeof doc.creado.toMillis==='function'){ var ms=doc.creado.toMillis(); if(isFinite(ms) && ms>0) return {t:ms, dia:false}; } }catch(e){}
+    var m=/^WP-(\d{2})(\d{2})(\d{2})-/.exec(String((doc && doc.numero) || ''));
+    if(m){
+      var fin=new Date(2000+parseInt(m[1],10), parseInt(m[2],10)-1, parseInt(m[3],10), 23, 59, 59, 999).getTime();
+      if(isFinite(fin)) return {t:fin, dia:true, ini:fin-864e5+1};
+    }
+    return null;
+  }
+  /* null si la cotización del pedido es la que tenía la web a esa hora; si no, el texto del aviso */
+  function proCotizAviso(doc, tPedido){
+    var cot=proCotizNum(doc && doc.cotizacion);
+    if(cot==null) return null;   /* sin cotización: si el pedido lleva oro, ya lo para la construcción de las líneas */
+    var W=PRO_COTIZ_WEB, cTxt=proCotizTxt(cot);
+    var igual=function(v){ return v!=null && Math.abs(v-cot)<0.005; };
+    if(!W || W.error) return 'cotización del oro: no se ha podido leer la de la web'+(W && W.error ? ' ('+W.error+')' : '')
+      +' para compararla con la del pedido ('+cTxt+'). Compruébala antes de confirmar';
+    var M=proCotizMomento(doc, tPedido);
+    if(!M){
+      if(igual(W.actual)) return null;
+      return 'cotización del oro: el pedido trae '+cTxt+', la web tiene hoy '+proCotizTxt(W.actual)
+        +' y no se sabe la hora del pedido para ver cuál tenía entonces. Compruébala antes de confirmar';
+    }
+    var T=M.t, antes=[], despues=[];
+    if(M.dia && T>W.leido) T=W.leido;   /* el pedido es de antes de leer: del día de hoy, hasta ahora */
+    W.cambios.forEach(function(c){ (c.ts<=T ? antes : despues).push(c); });
+    var vT = antes.length ? antes[antes.length-1].d : (despues.length ? despues[0].a : W.actual);
+    if(igual(vT)) return null;
+    /* de un pedido solo se sabe el día: vale cualquier cotización de ese día */
+    if(M.dia && W.cambios.some(function(c){ return c.ts>=M.ini && c.ts<=T && (igual(c.a) || igual(c.d)); })) return null;
+    /* la página de la joyería, abierta desde antes de un cambio: trae la cotización anterior */
+    var vieja=null;
+    antes.forEach(function(c){ if(c.ts>T-PRO_COTIZ_SEMANA && igual(c.a)) vieja=c; });
+    var vTxt=proCotizTxt(vT), cuando=(M.dia ? 'el día' : 'la hora')+' del pedido';
+    if(vieja) return 'cotización del oro: el pedido salió con '+cTxt+', la que tenía la web hasta el '+proCotizCuando(vieja.ts)
+      +'; '+(M.dia ? 'el día' : 'a la hora')+' del pedido ya era '+vTxt+' (la joyería tenía la página abierta desde antes del cambio). Revisa el precio antes de confirmar';
+    if(T<W.desde || T>W.leido) return 'cotización del oro: el pedido trae '+cTxt+' y la web tenía '+vTxt
+      +'; el historial del panel no llega a '+cuando+', así que no se puede saber cuál tenía entonces. Compruébala antes de confirmar';
+    if(M.dia) return 'cotización del oro: el pedido trae '+cTxt+' y la web no tuvo esa cifra en ningún momento del día del pedido ni de la semana anterior'
+      +' (la última de ese día: '+vTxt+'). Puede que se alterase al enviar el pedido: no lo confirmes sin revisarlo';
+    return 'cotización del oro: el pedido trae '+cTxt+', pero a esa hora la web tenía '+vTxt
+      +' y en la semana anterior no tuvo esa cifra en ningún momento. Puede que se alterase al enviar el pedido: no lo confirmes sin revisarlo';
+  }
   /* Todas las alianzas (una por unidad, cant veces) de un pedidoPro,
      cotejando el coste de cada línea contra el que trae el pedido.
      v108 · devuelve además qué líneas NO se pueden construir (errores), qué no cuadra
      (descuadres), cuántas alianzas debería tener (unidades) y si el pedido está completo.
      Un pedido solo es importable si `completo`: todas sus líneas construidas, ni una menos. */
-  function construirAlianzasPedidoPro(doc){
+  function construirAlianzasPedidoPro(doc, tPedido){   /* v121 · tPedido: hora del pedido, si no la trae el propio doc (JSON) */
     doc=doc||{};
     var alianzas=[], errores=[], descuadres=[], cot=doc.cotizacion||null;
     var lineas=Array.isArray(doc.lineas)?doc.lineas:[];
@@ -8165,8 +8259,14 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
     var tot=(doc.totales && typeof doc.totales.costeSinIva==='number' && isFinite(doc.totales.costeSinIva)) ? doc.totales.costeSinIva : null;
     if(!errores.length && sumaFiable && tot!=null && Math.abs(tot-sumaPedido)>0.05)
       descuadres.push('el total del pedido ('+tot.toFixed(2)+' €) no es la suma de sus líneas ('+sumaPedido.toFixed(2)+' €)');
+    /* v121 · la cotización del pedido, contra la que tenía la web a esa hora (solo si lleva oro: la plata no depende de ella) */
+    var cotizAviso='';
+    if(!errores.length && lineas.some(function(le){ return le && le.cfg && typeof le.cfg==='object' && le.cfg.metal!=='Plata'; })){
+      cotizAviso=proCotizAviso(doc, tPedido)||'';
+      if(cotizAviso) descuadres.push(cotizAviso);
+    }
     var completo = !errores.length && unidades>0 && alianzas.length===unidades;
-    return {alianzas:alianzas, errores:errores, descuadres:descuadres, avisos:errores.concat(descuadres), unidades:unidades, completo:completo};
+    return {alianzas:alianzas, errores:errores, descuadres:descuadres, avisos:errores.concat(descuadres), unidades:unidades, completo:completo, cotizAviso:cotizAviso};
   }
   /* v108 · Veredicto de un pedido pendiente de la lista:
      'ok'      → entra (sale marcado)
@@ -8222,12 +8322,14 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
         return ta-tb;
       });
       var uids={}; arr.forEach(function(p){ if(p.uid) uids[p.uid]=1; });
-      return Promise.all(Object.keys(uids).map(function(u){
+      /* v121 · a la vez, la cotización de la web y su historial, para cotejar la de cada pedido */
+      return Promise.all([Promise.all(Object.keys(uids).map(function(u){
         return db.collection('usuarios').doc(u).get().then(function(s){
           var d=s.exists?(s.data()||{}):{};
           return [u, d.comercial||d.nombre||'', d.telefono||''];
         }).catch(function(){ return [u,'','']; });
-      })).then(function(pares){
+      })), proCotizCargar()]).then(function(rs){
+        var pares=rs[0];
         var mapa={}, tels={}; pares.forEach(function(x){ mapa[x[0]]=x[1]; tels[x[0]]=x[2]||''; });
         arr.forEach(function(p){ p._comercial = mapa[p.uid]||p.comercial||''; p._telefono = tels[p.uid]||''; });
         proPedidosCache=arr;
@@ -8441,22 +8543,25 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
     if(_webImportando){ mostrarToast('Espera: hay una importación en marcha.'); return; }
     if(auth && auth.currentUser && db){
       _webImportando=true;
-      db.collection('pedidosPro').where('numero','==',doc.numero).limit(1).get().then(function(snap){
-        var d=snap.empty?null:snap.docs[0], dat=d?(d.data()||{}):null;
+      /* v121 · con la cotización de la web y su historial, para cotejar la del pedido */
+      Promise.all([db.collection('pedidosPro').where('numero','==',doc.numero).limit(1).get(), proCotizCargar()]).then(function(rs){
+        var snap=rs[0], d=snap.empty?null:snap.docs[0], dat=d?(d.data()||{}):null;
+        var tWeb=null; try{ if(dat && dat.creado && typeof dat.creado.toMillis==='function') tWeb=dat.creado.toMillis(); }catch(e){}
         _webImportando=false;
-        proJSONSeguir(doc, d?d.id:null, dat?(dat.estado||''):null, dat?(dat.psNum||''):'');
+        proJSONSeguir(doc, d?d.id:null, dat?(dat.estado||''):null, dat?(dat.psNum||''):'', tWeb);
       }, function(){ _webImportando=false; proJSONSeguir(doc, null, null, ''); });
     } else proJSONSeguir(doc, null, null, '');
   }
-  /* webId/estNube: cómo consta en la web (null = no se ha podido mirar o no existe allí) */
-  function proJSONSeguir(doc, webId, estNube, psNube){
+  /* webId/estNube: cómo consta en la web (null = no se ha podido mirar o no existe allí).
+     v121 · tWeb: la hora del pedido en la web, para cotejar su cotización */
+  function proJSONSeguir(doc, webId, estNube, psNube, tWeb){
     var cab='Pedido '+doc.numero+(doc.comercial?(' · '+doc.comercial):'')+'\n';
     if(estNube && estNube!=='pendiente'){
       if(!confirm(cab+'\n⚠️ En la web este pedido ya consta como «'+estNube+'»'+(psNube?(' ('+psNube+')'):'')+'.\n'
         +'Lo normal es que ya esté importado en otro dispositivo: si lo importas aquí también, quedará DUPLICADO en el archivo cuando se sincronicen.\n\n'
         +'¿Importarlo de todos modos?')) return;
     }
-    var r=construirAlianzasPedidoPro(doc);
+    var r=construirAlianzasPedidoPro(doc, tWeb);
     if(!r.completo){
       alert(cab+'\n⛔ NO SE IMPORTA: el pedido no se puede construir entero.\n  · '
         +(r.errores.length?r.errores:['no se han podido construir todas las alianzas']).join('\n  · ')
