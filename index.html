@@ -3519,7 +3519,7 @@ y+=TOT_H+5;
 
 // ── CONDICIONES ───────────────────────────────────────────────────────────────
 // ── CONDICIONES (segun el modo) ───────────────────────────────────────────────
-const URGENTE='Servicio de fabricacion urgente disponible (desde 5 dias laborables), sujeto a disponibilidad y costes adicionales.';
+const URGENTE='Para una fecha concreta, indiquese al hacer el pedido y se le dara prioridad. Si corre mucha prisa: servicio urgente (desde 5 dias laborables), sujeto a disponibilidad, con suplemento de fabricacion y envio por cada pieza.';
 const condText = p.esStock
   ? ['Alianza de Servicio Express disponible en stock.',
      'El peso indicado es el peso real de cada alianza.',
@@ -3530,12 +3530,12 @@ const condText = p.esStock
   : p.esPVP
   ? ['Fabricacion personalizada segun la configuracion seleccionada.',
      'Presupuesto valido durante la semana de la fecha de calculo.',
-     'Plazo orientativo de entrega: 10-20 dias (20-30 dias para modelos con grabados o engastes especiales).',
+     'Plazo orientativo de entrega: 10-20 dias (20-30 dias con engastes o en encargos y grabados especiales).',
      URGENTE]
   : ['Presupuesto valido durante la semana de la fecha de calculo.',
      'El peso indicado es una aproximacion; el peso definitivo se confirma una vez fabricada la alianza.',
      'El precio definitivo sera calculado con la media de la cotizacion semanal del oro.',
-     'Plazo orientativo de entrega: 10-20 dias (20-30 dias para modelos con grabados o engastes especiales).',
+     'Plazo orientativo de entrega: 10-20 dias (20-30 dias con engastes o en encargos y grabados especiales).',
      URGENTE];
 const INNERW=W-MARG*2-9;
 doc.setFont('helvetica','normal');doc.setFontSize(6.5);
@@ -3584,7 +3584,8 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v119';   /* v119 · las tres gotas de 5 a 6 mm con el mismo factor que de 2 a 4,5 (ver la nota de peso1mm_any) */
+const APP_VERSION='v120';   /* v120 · plazos a medida: 10-20 dias, y 20-30 con engastes o en encargos y grabados especiales; fecha concreta con prioridad; urgente con suplemento por pieza (Jorge, 10/12) */
+/* v119 */   /* v119 · las tres gotas de 5 a 6 mm con el mismo factor que de 2 a 4,5 (ver la nota de peso1mm_any) */
 /* v118 */   /* v118 · peso por encima de 6 mm de ancho y de 1,8 mm de alto (ver peso1mm_any) y la talla 36 de Base gota con 2 líneas (2–4,5 mm) */
 /* v117 */   /* v117 · Express en 24/48 h, con la fórmula de toda la web (PDF de stock y emails al profesional) */
 /* v116 · la separación también alrededor del aro (configuradores v0.6.6 y v0.5.6) */
