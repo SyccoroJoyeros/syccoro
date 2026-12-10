@@ -3584,7 +3584,8 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v121';   /* v121 · aviso de cotización: un pedido del configurador profesional cuya cotización del oro no es la que tenía la web a esa hora (tarifas/actual y config/historialAdmin) no entra solo: sale «NO CUADRA» y se marca a mano (Jorge, 10/12) */
+const APP_VERSION='v122';   /* v122 · posible duplicado: dos pedidos PRO de la misma cuenta, mismo cliente y mismas alianzas en menos de una semana no entran solos (sale «NO CUADRA» con el número del otro) (auditoría de seguimiento, 10/12) */
+/* v121 */   /* v121 · aviso de cotización: un pedido del configurador profesional cuya cotización del oro no es la que tenía la web a esa hora (tarifas/actual y config/historialAdmin) no entra solo: sale «NO CUADRA» y se marca a mano (Jorge, 10/12) */
 /* v120 */   /* v120 · plazos a medida: 10-20 dias, y 20-30 con engastes o en encargos y grabados especiales; fecha concreta con prioridad; urgente con suplemento por pieza (Jorge, 10/12) */
 /* v119 */   /* v119 · las tres gotas de 5 a 6 mm con el mismo factor que de 2 a 4,5 (ver la nota de peso1mm_any) */
 /* v118 */   /* v118 · peso por encima de 6 mm de ancho y de 1,8 mm de alto (ver peso1mm_any) y la talla 36 de Base gota con 2 líneas (2–4,5 mm) */
@@ -8268,6 +8269,50 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
     var completo = !errores.length && unidades>0 && alianzas.length===unidades;
     return {alianzas:alianzas, errores:errores, descuadres:descuadres, avisos:errores.concat(descuadres), unidades:unidades, completo:completo, cotizAviso:cotizAviso};
   }
+  /* v122 · ¿POSIBLE DUPLICADO? (auditoría de seguimiento S09, 10/12). La web ya impide que un mismo envío cree dos
+     pedidos, pero no que el mismo presupuesto se tramite dos veces con dos números (desde dos dispositivos, o desde una
+     copia del presupuesto). Si dos pedidos de la misma cuenta, con el mismo cliente y exactamente las mismas alianzas,
+     llegan con menos de una semana de diferencia —pendientes los dos, o uno ya importado—, no entran solos: salen
+     «NO CUADRA» con el número del otro y se marca a mano el que valga. Solo mira: no cambia nada en la web. */
+  var PRO_DUP_VENTANA=7*864e5, PRO_DUP_ARCH=null, PRO_DUP_ARCH_T=0;
+  function proEstable(x){
+    if(Array.isArray(x)) return '['+x.map(proEstable).join(',')+']';
+    if(x && typeof x==='object') return '{'+Object.keys(x).sort().map(function(k){ return JSON.stringify(k)+':'+proEstable(x[k]); }).join(',')+'}';
+    return JSON.stringify(x===undefined ? null : x);
+  }
+  function proFirma(p){
+    var ls=(Array.isArray(p && p.lineas) ? p.lineas : []).map(function(le){
+      var c=(le && le.cant!=null && le.cant!=='') ? Number(le.cant) : 1;
+      return proEstable({cfg:(le && le.cfg) || null, cant:c});
+    }).sort();
+    return String((p && p.uid) || '')+'|'+String((p && p.cliente) || '').trim().toLowerCase()+'|'+ls.join('#');
+  }
+  function proMsPedido(p){ try{ return (p && p.creado && p.creado.toMillis) ? p.creado.toMillis() : 0; }catch(e){ return 0; } }
+  function proDupArchivo(){   /* lo ya importado de la web, leído una vez por pintada */
+    if(!PRO_DUP_ARCH || Date.now()-PRO_DUP_ARCH_T>3000){
+      PRO_DUP_ARCH=loadArchivo().filter(function(x){ return x && x.esWebPro && x.webUid; }).map(function(x){
+        return {f:proFirma({uid:x.webUid, cliente:x.webCliente, lineas:x.webLineas}), num:x.webNumero||'', ps:x.psNum||'', t:x.importadoEn||0};
+      });
+      PRO_DUP_ARCH_T=Date.now();
+    }
+    return PRO_DUP_ARCH;
+  }
+  function proDuplicadoAviso(p){
+    if(!p || !p.uid || !Array.isArray(p.lineas) || !p.lineas.length) return '';
+    var f=proFirma(p), t=proMsPedido(p) || Date.now(), otros=[];
+    (proPedidosCache || []).forEach(function(q){
+      if(!q || q===p || (q._id && q._id===p._id) || (q.numero && q.numero===p.numero)) return;
+      if(proFirma(q)!==f) return;
+      var tq=proMsPedido(q); if(tq && Math.abs(t-tq)>PRO_DUP_VENTANA) return;
+      otros.push('el pedido '+(q.numero || q._id)+' (pendiente, '+proFechaTxt(q)+')');
+    });
+    proDupArchivo().forEach(function(x){
+      if(x.f!==f || (x.num && x.num===p.numero)) return;
+      if(x.t && Math.abs(t-x.t)>PRO_DUP_VENTANA) return;
+      otros.push('el pedido '+(x.num || 'sin número')+' (ya importado'+(x.ps ? ' como '+x.ps : '')+')');
+    });
+    return otros.length ? 'posible duplicado: '+otros.join(' y ')+' trae el mismo cliente y las mismas alianzas. Mira si es el mismo pedido enviado dos veces' : '';
+  }
   /* v108 · Veredicto de un pedido pendiente de la lista:
      'ok'      → entra (sale marcado)
      'revisar' → completo pero algo no cuadra: solo entra si se marca a mano
@@ -8282,7 +8327,8 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
     }
     var r=construirAlianzasPedidoPro(p);
     if(!r.completo) return {tipo:'no', r:r, uds:uds, motivos:(r.errores.length?r.errores:['no se han podido construir todas las alianzas'])};
-    if(r.descuadres.length) return {tipo:'revisar', r:r, uds:r.unidades, motivos:r.descuadres};
+    var dup=proDuplicadoAviso(p), mot=r.descuadres.concat(dup ? [dup] : []);   /* v122 */
+    if(mot.length) return {tipo:'revisar', r:r, uds:r.unidades, motivos:mot};
     return {tipo:'ok', r:r, uds:r.unidades, motivos:[]};
   }
 
@@ -8432,7 +8478,8 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
         fuera.push('Pedido '+(p.numero||p._id)+':\n  · '+(r.errores.length?r.errores:['no se han podido construir todas las alianzas']).join('\n  · '));
         return;
       }
-      if(r.descuadres.length) aOjo.push('Pedido '+(p.numero||p._id)+':\n  · '+r.descuadres.join('\n  · '));
+      var dupI=proDuplicadoAviso(p), motI=r.descuadres.concat(dupI ? [dupI] : []);   /* v122 */
+      if(motI.length) aOjo.push('Pedido '+(p.numero||p._id)+':\n  · '+motI.join('\n  · '));
       listos.push({p:p, r:r});
     });
     (caidos||[]).forEach(function(c){ fuera.push('Pedido '+(c.p.numero||c.p._id)+':\n  · '+c.caido); });
