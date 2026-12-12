@@ -151,6 +151,10 @@
 .ps-badge{display:inline-block;background:#1A2F6B;color:#fff;font-family:monospace;font-size:9px;font-weight:700;padding:1px 7px;border-radius:4px;margin-right:5px;letter-spacing:.5px}
 .ps-badge.pvp{background:#C9A84C;color:#fff}
 .precio-gramo-line{font-size:9px;color:#2E6B3A;background:#E8F5EE;border-radius:4px;padding:2px 7px;margin-top:3px;display:inline-block}
+/* v123 · símbolos del grabado */
+.grab-sim{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.grab-sim-b{min-width:34px;height:32px;border:1px solid #E8C84A;border-radius:6px;background:#FFFDF5;color:#8A5A10;font-size:16px;line-height:1;cursor:pointer;padding:0 6px}
+.grab-sim-b:hover,.grab-sim-b:focus-visible{background:#FFF4D6;outline:2px solid #C9A84C;outline-offset:1px}
 </style>
 <style>
 /* ── Modo Presupuesto de stock ─────────────────────────── */
@@ -2561,7 +2565,7 @@ if(p.estado==='fabricacion'||p.estado==='entregado'){
     });
   },0);
 }
-if(isEditing){const editDiv=document.createElement('div');editDiv.style.cssText='background:#FFFBF0;border:1.5px solid #E8D070;border-radius:8px;padding:10px;margin-bottom:6px;';editDiv.innerHTML=`<div style="font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#A07820;margin-bottom:8px;">✏️ Editar información</div><div style="margin-bottom:6px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);">Nombre del cliente</label><input type="text"class="finput edit-cliente"value="${escHtml(p.cliente)}"maxlength="80"style="margin-top:4px;"></div>`;(p.alianzas||[]).forEach((al,i)=>{editDiv.innerHTML+=`<div style="margin-bottom:6px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);">Referencia alianza ${i+1}</label><input type="text"class="finput edit-modelo-${i}"value="${escHtml(al.modelo||'')}"maxlength="120"placeholder="Ej: 18K-P10-40-400A-B"style="margin-top:4px;"></div>${(al.costoGrabado>0||al.grabadoLabel)?(()=>{const _uds=al.qty||1;let _h='';for(let _u=0;_u<_uds;_u++){const _lbl=_uds>1?`✒️ Texto del grabado – alianza ${i+1} · unidad ${_u+1}/${_uds}`:`✒️ Texto del grabado – alianza ${i+1}`;_h+=`<div style="margin-bottom:6px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:#8A5A10;">${_lbl}</label><input type="text"class="finput edit-grabado-${i}-${_u}"value="${escHtml(grabUnidad(al,_u))}"maxlength="200"placeholder="Ej: Ana 14-2-2025 Te amo ♾"style="margin-top:4px;border-color:#E8C84A;"></div>`;}return _h;})():''}${edGrabVarHtml(al,i)}${edEngPosHtml(al,i)}`;});editDiv.innerHTML+=`<div style="margin-bottom:8px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);">Notas internas</label><textarea class="finput edit-notas"rows="2"maxlength="500"style="margin-top:4px;">${escHtml(p.notas||'')}</textarea></div>${(p.fino!==undefined||p.estado==='fabricacion'||p.estado==='entregado')?`<div style="margin-bottom:8px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:var(--az);">🔢 Numero de encargo (FINO)</label><input class="finput edit-fino" value="${escHtml(p.fino||'')}" maxlength="8" style="font-family:monospace;font-weight:700;letter-spacing:1px;" placeholder="MMDDNN"></div>`:''}<div style="margin-bottom:8px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:#A07820;">🏭 Nota para fábrica(aparece en el pedido)</label><textarea class="finput edit-nota-fabrica"rows="2"maxlength="300"style="margin-top:4px;border-color:#E8C84A;"placeholder="Ej: PARA LA SEMANA QUE VIENE SIN FALTA, ENVIAR EL MIÉRCOLES...">${escHtml(p.notaFabrica||'')}</textarea></div><div style="display:flex;gap:6px;"><button class="pres-btn accept btn-edit-save"style="flex:2;">💾 Guardar cambios</button><button class="pres-btn btn-edit-cancel"style="flex:1;">Cancelar</button></div>`;editDiv.querySelector('.btn-edit-save').addEventListener('click',()=>{const arr=loadArchivo();const pp=arr.find(x=>x.id===p.id);if(!pp)return;pp.cliente=editDiv.querySelector('.edit-cliente').value.trim()||pp.cliente;pp.notas=editDiv.querySelector('.edit-notas').value.trim();pp.notaFabrica=editDiv.querySelector('.edit-nota-fabrica').value.trim();const finoInp=editDiv.querySelector('.edit-fino');if(finoInp){const finoVal=finoInp.value.trim().replace(/[^0-9]/g,'');if(finoVal.length>=4)pp.fino=finoVal;}pp.lastModified=Date.now();(pp.alianzas||[]).forEach((_,i)=>{const inp=editDiv.querySelector(`.edit-modelo-${i}`);if(inp&&pp.alianzas[i])pp.alianzas[i].modelo=inp.value.trim();if(pp.alianzas[i]){const _uds=pp.alianzas[i].qty||1;const _txts=[];for(let _u=0;_u<_uds;_u++){const _g=editDiv.querySelector(`.edit-grabado-${i}-${_u}`);_txts.push(_g?_g.value.trim():'');}if(_txts.some(t=>t)){pp.alianzas[i].grabadoTextos=_txts;pp.alianzas[i].grabadoTexto=_txts[0];}else if(_txts.length){pp.alianzas[i].grabadoTextos=_txts;pp.alianzas[i].grabadoTexto='';}edGuardarExtras(editDiv,pp.alianzas[i],i);}});saveArchivo(arr);editingIds.delete(p.id);renderArchivo();});editDiv.querySelector('.btn-edit-cancel').addEventListener('click',()=>{editingIds.delete(p.id);renderArchivo();});body.appendChild(editDiv);}
+if(isEditing){const editDiv=document.createElement('div');editDiv.style.cssText='background:#FFFBF0;border:1.5px solid #E8D070;border-radius:8px;padding:10px;margin-bottom:6px;';editDiv.innerHTML=`<div style="font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#A07820;margin-bottom:8px;">✏️ Editar información</div><div style="margin-bottom:6px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);">Nombre del cliente</label><input type="text"class="finput edit-cliente"value="${escHtml(p.cliente)}"maxlength="80"style="margin-top:4px;"></div>`;(p.alianzas||[]).forEach((al,i)=>{editDiv.innerHTML+=`<div style="margin-bottom:6px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);">Referencia alianza ${i+1}</label><input type="text"class="finput edit-modelo-${i}"value="${escHtml(al.modelo||'')}"maxlength="120"placeholder="Ej: 18K-P10-40-400A-B"style="margin-top:4px;"></div>${(al.costoGrabado>0||al.grabadoLabel)?(()=>{const _uds=al.qty||1;let _h='';for(let _u=0;_u<_uds;_u++){const _lbl=_uds>1?`✒️ Texto del grabado – alianza ${i+1} · unidad ${_u+1}/${_uds}`:`✒️ Texto del grabado – alianza ${i+1}`;_h+=`<div style="margin-bottom:6px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:#8A5A10;">${_lbl}</label><input type="text"class="finput edit-grabado-${i}-${_u}"value="${escHtml(grabUnidad(al,_u))}"maxlength="200"placeholder="Ej: Ana 14-2-2025 Te amo ♾"style="margin-top:4px;border-color:#E8C84A;">${grabSimHtml('edit-grabado-'+i+'-'+_u)}</div>`;}return _h;})():''}${edGrabVarHtml(al,i)}${edEngPosHtml(al,i)}`;});editDiv.innerHTML+=`<div style="margin-bottom:8px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);">Notas internas</label><textarea class="finput edit-notas"rows="2"maxlength="500"style="margin-top:4px;">${escHtml(p.notas||'')}</textarea></div>${(p.fino!==undefined||p.estado==='fabricacion'||p.estado==='entregado')?`<div style="margin-bottom:8px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:var(--az);">🔢 Numero de encargo (FINO)</label><input class="finput edit-fino" value="${escHtml(p.fino||'')}" maxlength="8" style="font-family:monospace;font-weight:700;letter-spacing:1px;" placeholder="MMDDNN"></div>`:''}<div style="margin-bottom:8px;"><label style="font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:#A07820;">🏭 Nota para fábrica(aparece en el pedido)</label><textarea class="finput edit-nota-fabrica"rows="2"maxlength="300"style="margin-top:4px;border-color:#E8C84A;"placeholder="Ej: PARA LA SEMANA QUE VIENE SIN FALTA, ENVIAR EL MIÉRCOLES...">${escHtml(p.notaFabrica||'')}</textarea></div><div style="display:flex;gap:6px;"><button class="pres-btn accept btn-edit-save"style="flex:2;">💾 Guardar cambios</button><button class="pres-btn btn-edit-cancel"style="flex:1;">Cancelar</button></div>`;editDiv.querySelector('.btn-edit-save').addEventListener('click',()=>{const arr=loadArchivo();const pp=arr.find(x=>x.id===p.id);if(!pp)return;pp.cliente=editDiv.querySelector('.edit-cliente').value.trim()||pp.cliente;pp.notas=editDiv.querySelector('.edit-notas').value.trim();pp.notaFabrica=editDiv.querySelector('.edit-nota-fabrica').value.trim();const finoInp=editDiv.querySelector('.edit-fino');if(finoInp){const finoVal=finoInp.value.trim().replace(/[^0-9]/g,'');if(finoVal.length>=4)pp.fino=finoVal;}pp.lastModified=Date.now();(pp.alianzas||[]).forEach((_,i)=>{const inp=editDiv.querySelector(`.edit-modelo-${i}`);if(inp&&pp.alianzas[i])pp.alianzas[i].modelo=inp.value.trim();if(pp.alianzas[i]){const _uds=pp.alianzas[i].qty||1;const _txts=[];for(let _u=0;_u<_uds;_u++){const _g=editDiv.querySelector(`.edit-grabado-${i}-${_u}`);_txts.push(_g?_g.value.trim():'');}if(_txts.some(t=>t)){pp.alianzas[i].grabadoTextos=_txts;pp.alianzas[i].grabadoTexto=_txts[0];}else if(_txts.length){pp.alianzas[i].grabadoTextos=_txts;pp.alianzas[i].grabadoTexto='';}edGuardarExtras(editDiv,pp.alianzas[i],i);}});saveArchivo(arr);editingIds.delete(p.id);renderArchivo();});editDiv.querySelector('.btn-edit-cancel').addEventListener('click',()=>{editingIds.delete(p.id);renderArchivo();});grabSimEnlazar(editDiv);body.appendChild(editDiv);}
 const actions=document.createElement('div');actions.className='pres-actions';const estadosBtns=[p.estado!=='pendiente'?['pend','⏳ Pendiente','pendiente']:null,p.estado!=='aceptado'?['accept','✅ Aceptar','aceptado']:null,p.estado!=='fabricacion'?['fab','🔧 Fabricar','fabricacion']:null,p.estado==='fabricacion'?['entregado-btn','📦 Marcar entregado','entregado']:null,p.estado==='entregado'?['entregado-btn','📦 Entregado ✓',null]:null,].filter(Boolean);estadosBtns.forEach(([cls,txt,est])=>{const btn=document.createElement('button');btn.className=`pres-btn ${cls}`;btn.textContent=txt;if(cls==='entregado-btn'){btn.style.cssText='border-color:#7B68EE;color:#4A30AA;background:#EDE8FF;font-weight:700;';}
 if(est==='entregado'){btn.addEventListener('click',()=>{const existente=card.querySelector('.confirm-entregado');if(existente){existente.remove();return;}
 const div=document.createElement('div');div.className='del-confirm confirm-entregado';div.style.cssText='background:#F0EEFF;border:1.5px solid #7B68EE;border-radius:8px;padding:10px;margin-top:6px;';div.innerHTML=`<p style="font-size:11px;color:#4A30AA;margin-bottom:8px;line-height:1.4;">¿Confirmar que<strong>${escHtml(p.cliente)}</strong>ha recibido su pedido?<br><span style="font-size:10px;color:#7B68EE;">Pasará a la pestaña Entregados.</span></p><div style="display:flex;gap:8px;"><button class="gen-yes"style="flex:2;background:#4A30AA;">📦 Sí,entregado</button><button class="gen-no"style="flex:1;">Cancelar</button></div>`;card.querySelector('.pres-actions').after(div);div.querySelector('.gen-no').onclick=()=>div.remove();div.querySelector('.gen-yes').onclick=()=>{div.remove();const arr=loadArchivo();const pp=arr.find(x=>x.id===p.id);if(pp){pp.estado='entregado';pp.fechaEntrega=new Date().toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'});pp.horaEntrega=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});pp.lastModified=Date.now();saveArchivo(arr);if(typeof window.exiTrasEntregado==='function')window.exiTrasEntregado(pp.id);}
@@ -3218,9 +3222,113 @@ return{metalTxt:metal,colorTxt:_ap.color,finTxt:_ap.fin,grosorTxt:grosor,anchoTx
 //   FINO» (imprime la cifra del fino, no la del 18K) y el pie dice S.L.U.
 //   (art. 13.2 LSC). Tres cadenas y un if: nada más cambia.
 // ═══════════════════════════════════════════════════════════════════════════════
+/* ====== v123 · SÍMBOLOS DEL GRABADO (Jorge, 12/12) ======
+   Fábrica graba como tradicional cualquier símbolo de un procesador de textos (con ♥, ∞ y así, «tradicional con símbolo»);
+   emojis, dibujos y letra a mano van como grabado digital. El texto del grabado se guarda tal cual en el presupuesto.
+   · PDF del presupuesto: la helvética solo tiene Latin-1 y cleanTxt() quitaba ♥ ☾ ★… y cambiaba ∞ por «inf». El texto del
+     grabado se escribe ahora con «Syccoro Simbolos» (recorte de DejaVu Sans, con su licencia libre dentro de la fuente),
+     en fuentes/syccoro-simbolos.ttf, que solo se descarga si algún grabado la necesita (jsPDF mete en el PDF solo los signos
+     que se usan). Sin ella (sin internet, o abierta como archivo), cada símbolo sale con su nombre: «Ana (corazón) Luis».
+   · Word de fábrica: docTxt() y xe() ya no cambian ∞ por «inf» ni quitan los emojis (solo lo que no es válido en un Word).
+   · Botones con los símbolos más habituales junto a cada texto de grabado (editar presupuesto). */
+var SIM_FUENTE = { url:'fuentes/syccoro-simbolos.ttf', vfs:'syccoro-simbolos.ttf', nombre:'SyccoroSimbolos', b64:null, pidiendo:null };
+var SIM_RANGOS = [[32,126],[160,383],[880,887],[890,895],[900,906],[908,908],[910,929],[931,1023],[8208,8231],[8240,8286],[8352,8373],[8376,8378],[8381,8381],[8467,8467],[8470,8471],[8480,8480],[8482,8482],[8486,8486],[8494,8494],[8531,8542],[8544,8581],[8592,8704],[8706,8707],[8709,8713],[8715,8716],[8719,8719],[8721,8722],[8727,8727],[8730,8730],[8733,8734],[8736,8736],[8741,8741],[8743,8747],[8756,8757],[8764,8765],[8776,8776],[8800,8801],[8804,8805],[8834,8835],[8869,8869],[8901,8901],[9632,9884],[9886,9912],[9920,9923],[9954,9954],[9985,9988],[9990,9993],[9996,10023],[10025,10059],[10061,10061],[10063,10066],[10070,10070],[10072,10078],[10081,10132],[10136,10159],[10161,10174]];
+function simTiene(cp){
+  for(var i=0;i<SIM_RANGOS.length;i++){ if(cp<SIM_RANGOS[i][0]) return false; if(cp<=SIM_RANGOS[i][1]) return true; }
+  return false;
+}
+var SIM_LATIN = {0x2018:"'", 0x2019:"'", 0x201C:'"', 0x201D:'"', 0x2013:'-', 0x2014:'-', 0x2026:'...'};
+var SIM_NOMBRES = (function(){
+  var t = {'corazón':'♥♡❤❥❣', 'infinito':'∞♾', 'luna':'☾☽', 'sol':'☀☼', 'estrella':'★☆✦✧✩✪✫✬✭✮✯✰⁂',
+           'cruz':'✝✞✟✠†‡☦☩✙✚✛✜', 'nota musical':'♩♪♫♬', 'flor':'✿❀❁✾❃❋', 'anillos':'⚭⚮', 'trébol':'☘♣♧',
+           'rombo':'♦♢◆◇', 'pica':'♠♤', 'paz':'☮', 'yin yang':'☯', 'visto':'✓✔', 'ancla':'⚓', 'avión':'✈',
+           'cara sonriente':'☺☻', 'euro':'€', 'alfa':'αΑ', 'omega':'ωΩ', 'pi':'π', 'flecha':'←→↔⇐⇒⇔↑↓',
+           'femenino':'♀', 'masculino':'♂', 'copo de nieve':'❄❅❆'};
+  var m = {};
+  Object.keys(t).forEach(function(k){ Array.from(t[k]).forEach(function(ch){ m[ch.codePointAt(0)] = k; }); });
+  return m;
+})();
+var SIM_RE_PICTO = (function(){ try{ return new RegExp('\\p{Extended_Pictographic}', 'u'); }catch(e){ return null; } })();
+function simLimpia(s){
+  s = String(s == null ? '' : s);
+  try{ s = s.normalize('NFC'); }catch(e){}
+  return s.replace(/[︎️‍]/g, '').replace(/[\u{1F3FB}-\u{1F3FF}]/gu, '')
+          .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+}
+function simEsEmoji(cp, ch){
+  if(cp >= 0x1F000) return true;
+  if(cp <= 0xFF || simTiene(cp)) return false;
+  return !!(SIM_RE_PICTO && SIM_RE_PICTO.test(ch));
+}
+function simNecesitaFuente(s){
+  return Array.from(simLimpia(s)).some(function(ch){ var cp = ch.codePointAt(0); return cp > 0xFF && !SIM_LATIN[cp]; });
+}
+function simTextoPDF(s, conFuente){
+  var out = '';
+  Array.from(simLimpia(s)).forEach(function(ch){
+    var cp = ch.codePointAt(0);
+    if((cp >= 0x20 && cp <= 0x7E) || (cp >= 0xA0 && cp <= 0xFF) || cp === 9 || cp === 10 || cp === 13){ out += ch; return; }
+    if(conFuente && simTiene(cp)){ out += ch; return; }
+    if(!conFuente && SIM_LATIN[cp]){ out += SIM_LATIN[cp]; return; }
+    out += '\u0001' + (SIM_NOMBRES[cp] || (simEsEmoji(cp, ch) ? 'emoji' : 'símbolo')) + '\u0002';
+  });
+  return out.replace(/([^\s"'(\u0001])\u0001/g, '$1 \u0001').replace(/\u0002([^\s"').,;:!?\u0002])/g, '\u0002 $1')
+            .replace(/\u0001/g, '(').replace(/\u0002/g, ')');
+}
+function simCargarFuente(){
+  if(SIM_FUENTE.b64) return Promise.resolve(true);
+  if(SIM_FUENTE.pidiendo) return SIM_FUENTE.pidiendo;
+  var p = new Promise(function(res){
+    var hecho = false, fin = function(ok){ if(!hecho){ hecho = true; res(ok); } };
+    setTimeout(function(){ fin(false); }, 8000);
+    try{
+      fetch(SIM_FUENTE.url).then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+        .then(function(buf){
+          var u = new Uint8Array(buf), s = '';
+          for(var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+          SIM_FUENTE.b64 = btoa(s); fin(true);
+        }).catch(function(e){ console.warn('[símbolos] sin fuente para el PDF:', e && e.message); fin(false); });
+    }catch(e){ fin(false); }
+  });
+  SIM_FUENTE.pidiendo = p.then(function(ok){ if(!ok) SIM_FUENTE.pidiendo = null; return ok; });
+  return SIM_FUENTE.pidiendo;
+}
+function simPonerFuente(doc){
+  try{ doc.addFileToVFS(SIM_FUENTE.vfs, SIM_FUENTE.b64); doc.addFont(SIM_FUENTE.vfs, SIM_FUENTE.nombre, 'normal'); return true; }
+  catch(e){ console.warn('[símbolos] jsPDF no ha aceptado la fuente:', e && e.message); return false; }
+}
+/* Word: las parejas de UTF-16 (emojis) se quedan; solo se quitan las mitades sueltas, que no valen en un XML */
+function sinSurrogadosSueltos(s){ return String(s).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, function(m){ return m.length === 2 ? m : ''; }); }
+/* Botones con los símbolos más habituales, junto a un texto de grabado */
+var GRAB_SIM_BOTONES = [['♥','corazón'],['♡','corazón hueco'],['∞','infinito'],['☾','luna'],['★','estrella'],['✝','cruz'],['⚭','anillos'],['♪','nota musical'],['✿','flor']];
+function grabSimHtml(cls){
+  return '<div class="grab-sim" role="group" aria-label="Insertar un símbolo en el grabado">'
+    + GRAB_SIM_BOTONES.map(function(b){ return '<button type="button" class="grab-sim-b" data-sim="' + b[0] + '" data-para="' + cls + '" title="Insertar ' + b[1] + '" aria-label="Insertar ' + b[1] + '">' + b[0] + '</button>'; }).join('')
+    + '</div>';
+}
+function grabSimEnlazar(raiz){
+  raiz.addEventListener('mousedown', function(ev){ if(ev.target.closest && ev.target.closest('.grab-sim-b')) ev.preventDefault(); });   // el cursor se queda en el texto
+  raiz.addEventListener('click', function(ev){
+    var b = ev.target.closest && ev.target.closest('.grab-sim-b'); if(!b) return;
+    ev.preventDefault();
+    var inp = raiz.querySelector('.' + b.getAttribute('data-para')); if(!inp) return;
+    var sym = b.getAttribute('data-sim'), v = inp.value, max = inp.maxLength > 0 ? inp.maxLength : 200;
+    if(v.length + sym.length > max) return;
+    var a = (typeof inp.selectionStart === 'number') ? inp.selectionStart : v.length, z = (typeof inp.selectionEnd === 'number') ? inp.selectionEnd : a;
+    inp.value = v.slice(0, a) + sym + v.slice(z);
+    try{ inp.focus(); inp.setSelectionRange(a + sym.length, a + sym.length); }catch(e){}
+    inp.dispatchEvent(new Event('input', { bubbles:true }));
+  });
+}
 async function generarPDFPresupuesto(p){if(typeof window.jspdf==='undefined'){mostrarToast('Cargando jsPDF... intentalo en 2 segundos');return;}
 const{jsPDF}=window.jspdf;
 const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+// v123 · símbolos del grabado: la fuente solo se pide si algún texto de grabado lleva algo que la helvética no tiene
+let simOK=false;
+try{
+  const _gts=[];(p.alianzas||[]).forEach(al=>{if(!al)return;if(Array.isArray(al.grabadoTextos))_gts.push(...al.grabadoTextos);if(al.grabadoTexto)_gts.push(al.grabadoTexto);});
+  if(_gts.some(t=>simNecesitaFuente(t))){simOK=await simCargarFuente();if(simOK)simOK=simPonerFuente(doc);}
+}catch(e){simOK=false;}
 const W=210,H=297,MARG=16;
 
 // Paleta corporativa Syccoro
@@ -3365,9 +3473,12 @@ alianzas.forEach((al,i)=>{
     return doc.splitTextToSize(txt,Math.max(20,_TXW-(resta||0)));
   };
   const _pon=(ico,est,txt)=>{const t=cleanTxt(txt||'').trim();if(!t)return;const ls=_mide(est,t);_lin.push({ico,est,ls,h:(est==='tit'?5:4.7)+(ls.length-1)*3.4});};
-  const _ponGrab=(lbl,txt)=>{
+  const _ponGrab=(lbl,txt,sim)=>{
     doc.setFont('helvetica','bold');doc.setFontSize(8);const lw=doc.getTextWidth(lbl);
-    const ls=_mide('gra',txt,lw);_lin.push({ico:icoPen,est:'gra',lbl,lw,ls,h:4.9+(ls.length-1)*3.4});
+    let ls;
+    if(sim){doc.setFont(SIM_FUENTE.nombre,'normal');doc.setFontSize(8);ls=doc.splitTextToSize(txt,Math.max(20,_TXW-lw));}   // v123 · con símbolos, su fuente
+    else ls=_mide('gra',txt,lw);
+    _lin.push({ico:icoPen,est:'gra',lbl,lw,ls,sim:!!sim,h:4.9+(ls.length-1)*3.4});
   };
   _pon(icoDot,'tit',[info.metalTxt,info.colorTxt].filter(Boolean).join(' · '));
   _pon(icoRing,'nor',[info.finTxt,info.grosorTxt,info.anchoTxt,info.perfilTxt,info.confort?'Interior confort':''].filter(Boolean).join(' · '));
@@ -3385,9 +3496,11 @@ alianzas.forEach((al,i)=>{
     if(_hayAlguno){
       _grabs.forEach((_txt,_gi)=>{
         if(!_multi&&!(_txt&&_txt.trim()))return;
-        const _q='"'+cleanTxt(_txt||'')+'"';
-        if(_multi)_ponGrab('Grabado u.'+(_gi+1)+': ',_q);
-        else _ponGrab('Grabado: ',(_tipo?_tipo+' · ':'')+_q);
+        // v123 · el texto del grabado con sus símbolos (o con su nombre, sin la fuente); ya no «inf» ni huecos
+        const _sim=simOK&&simNecesitaFuente(_txt||'');
+        const _q='"'+simTextoPDF(_txt||'',_sim)+'"';
+        if(_multi)_ponGrab('Grabado u.'+(_gi+1)+': ',_q,_sim);
+        else _ponGrab('Grabado: ',(_tipo?_tipo+' · ':'')+_q,_sim);
       });
     }
   }
@@ -3426,7 +3539,8 @@ alianzas.forEach((al,i)=>{
     if(l.est==='gra'){
       doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...VE);
       doc.text(l.lbl.trimEnd(),TX,innerY);
-      doc.setFont('helvetica','italic');doc.setFontSize(8);doc.setTextColor(...VE);
+      if(l.sim)doc.setFont(SIM_FUENTE.nombre,'normal');else doc.setFont('helvetica','italic');   // v123
+      doc.setFontSize(8);doc.setTextColor(...VE);
       doc.text(l.ls,TX+l.lw,innerY);
     }else{
       doc.setFont('helvetica',l.est==='tit'?'bold':'normal');doc.setFontSize(l.est==='tit'?9:8);
@@ -3584,7 +3698,8 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v122';   /* v122 · posible duplicado: dos pedidos PRO de la misma cuenta, mismo cliente y mismas alianzas en menos de una semana no entran solos (sale «NO CUADRA» con el número del otro) (auditoría de seguimiento, 10/12) */
+const APP_VERSION='v123';   /* v123 · símbolos del grabado: botones con los habituales; el PDF los escribe (fuente de símbolos) y el Word los deja tal cual (Jorge, 12/12) */
+/* v122 (anterior): */    /* v122 · posible duplicado: dos pedidos PRO de la misma cuenta, mismo cliente y mismas alianzas en menos de una semana no entran solos (sale «NO CUADRA» con el número del otro) (auditoría de seguimiento, 10/12) */
 /* v121 */   /* v121 · aviso de cotización: un pedido del configurador profesional cuya cotización del oro no es la que tenía la web a esa hora (tarifas/actual y config/historialAdmin) no entra solo: sale «NO CUADRA» y se marca a mano (Jorge, 10/12) */
 /* v120 */   /* v120 · plazos a medida: 10-20 dias, y 20-30 con engastes o en encargos y grabados especiales; fecha concreta con prioridad; urgente con suplemento por pieza (Jorge, 10/12) */
 /* v119 */   /* v119 · las tres gotas de 5 a 6 mm con el mismo factor que de 2 a 4,5 (ver la nota de peso1mm_any) */
@@ -5375,17 +5490,18 @@ function xmlSafe(s){ return xe(s); } // alias de xe() para compatibilidad
 // v101 · Texto libre para la descripción de fábrica: normaliza tipografía y quita caracteres de control,
 // pero NO escapa XML (lo hace makeRun al pintar). Antes se escapaba dos veces y un «&» del grabado
 // salía en el Word como «&AMP;».
-function docTxt(s){if(s==null)return'';return String(s).replace(/\u2018|\u2019/g,"'").replace(/\u201C|\u201D/g,'"').replace(/\u2013|\u2014/g,'-').replace(/\u2026/g,'...').replace(/\u221E/g,'inf').replace(/\u2122/g,'TM').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g,'').replace(/[\uD800-\uDFFF]/g,'');}
+/* v123 · el ∞ y los emojis del grabado se quedan tal cual (antes «inf»/«INF» y fuera los emojis): el Word los enseña */
+function docTxt(s){if(s==null)return'';return sinSurrogadosSueltos(String(s).replace(/\u2018|\u2019/g,"'").replace(/\u201C|\u201D/g,'"').replace(/\u2013|\u2014/g,'-').replace(/\u2026/g,'...').replace(/\u2122/g,'TM').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g,''));}
 function xe(s){
   if(s==null)return'';
   s=String(s);
   // Normalizar tipografia comun
   var r=s.replace(/\u2018|\u2019/g,"'").replace(/\u201C|\u201D/g,'"')
          .replace(/\u2013|\u2014/g,'-').replace(/\u2026/g,'...')
-         .replace(/\u221E/g,'inf').replace(/\u2122/g,'TM');
+         .replace(/\u2122/g,'TM');   // v123 · el ∞ se queda
   // Eliminar caracteres de control y surrogates invalidos en XML 1.0
   r=r.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g,'');
-  r=r.replace(/[\uD800-\uDFFF]/g,'');
+  r=sinSurrogadosSueltos(r);   // v123 · los emojis (parejas válidas) se quedan; fuera solo las mitades sueltas
   // Escapar XML
   return r.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
