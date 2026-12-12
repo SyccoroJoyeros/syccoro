@@ -3238,16 +3238,37 @@ function simTiene(cp){
   return false;
 }
 var SIM_LATIN = {0x2018:"'", 0x2019:"'", 0x201C:'"', 0x201D:'"', 0x2013:'-', 0x2014:'-', 0x2026:'...'};
+/* Nombre de los símbolos más grabados, para cuando no hay fuente. Auditoría 12/12 (p. 5): dos dibujos distintos no
+   pueden salir con el mismo nombre (♥ y ♡ eran los dos «corazón»): cada uno tiene el suyo, y lo que no está en la
+   lista sale con su código («símbolo U+611B»), para que el taller sepa cuál es exactamente. */
 var SIM_NOMBRES = (function(){
-  var t = {'corazón':'♥♡❤❥❣', 'infinito':'∞♾', 'luna':'☾☽', 'sol':'☀☼', 'estrella':'★☆✦✧✩✪✫✬✭✮✯✰⁂',
-           'cruz':'✝✞✟✠†‡☦☩✙✚✛✜', 'nota musical':'♩♪♫♬', 'flor':'✿❀❁✾❃❋', 'anillos':'⚭⚮', 'trébol':'☘♣♧',
-           'rombo':'♦♢◆◇', 'pica':'♠♤', 'paz':'☮', 'yin yang':'☯', 'visto':'✓✔', 'ancla':'⚓', 'avión':'✈',
-           'cara sonriente':'☺☻', 'euro':'€', 'alfa':'αΑ', 'omega':'ωΩ', 'pi':'π', 'flecha':'←→↔⇐⇒⇔↑↓',
-           'femenino':'♀', 'masculino':'♂', 'copo de nieve':'❄❅❆'};
+  var t = {
+    '♥':'corazón lleno', '❤':'corazón lleno grueso', '♡':'corazón de contorno', '❥':'corazón tumbado', '❣':'corazón con punto',
+    '∞':'infinito', '♾':'infinito de emoji',
+    '☽':'luna en cuarto creciente', '☾':'luna en cuarto menguante', '☀':'sol lleno', '☼':'sol de contorno',
+    '★':'estrella llena', '☆':'estrella de contorno', '✦':'estrella de cuatro puntas llena', '✧':'estrella de cuatro puntas de contorno',
+    '✩':'estrella de contorno con hueco', '✪':'estrella en un círculo', '✫':'estrella con el centro hueco', '✬':'estrella con el centro lleno',
+    '✭':'estrella de contorno gruesa', '✮':'estrella sombreada', '✯':'estrella en molinete', '✰':'estrella sombreada de contorno', '⁂':'tres asteriscos',
+    '✝':'cruz latina', '✞':'cruz latina sombreada', '✟':'cruz latina de contorno', '✠':'cruz de Malta', '†':'cruz (daga)', '‡':'cruz doble (daga doble)',
+    '☦':'cruz ortodoxa', '☩':'cruz de Jerusalén', '✙':'cruz griega de contorno', '✚':'cruz griega gruesa', '✛':'cruz abierta', '✜':'cruz abierta gruesa',
+    '♩':'nota negra', '♪':'nota corchea', '♫':'dos corcheas', '♬':'dos semicorcheas',
+    '✿':'flor llena', '❀':'flor de contorno', '❁':'flor de contorno gruesa', '✾':'flor de seis pétalos', '❃':'flor de pétalos en lágrima', '❋':'flor de ocho pétalos',
+    '⚭':'anillos de matrimonio', '⚮':'anillos separados',
+    '☘':'trébol de tres hojas', '♣':'trébol lleno', '♧':'trébol de contorno', '♦':'diamante de la baraja lleno', '♢':'diamante de la baraja de contorno',
+    '◆':'rombo lleno', '◇':'rombo de contorno', '♠':'pica llena', '♤':'pica de contorno',
+    '☮':'símbolo de la paz', '☯':'yin yang', '✓':'visto', '✔':'visto grueso', '⚓':'ancla', '✈':'avión',
+    '☺':'cara sonriente de contorno', '☻':'cara sonriente llena', '€':'euro',
+    'α':'alfa', 'Α':'alfa mayúscula', 'ω':'omega', 'Ω':'omega mayúscula', '\u2126':'omega mayúscula (ohmio)', 'π':'pi',
+    '←':'flecha a la izquierda', '→':'flecha a la derecha', '↔':'flecha doble', '↑':'flecha hacia arriba', '↓':'flecha hacia abajo',
+    '⇐':'flecha de doble trazo a la izquierda', '⇒':'flecha de doble trazo a la derecha', '⇔':'flecha doble de doble trazo',
+    '♀':'femenino', '♂':'masculino', '❄':'copo de nieve', '❅':'copo de nieve apretado', '❆':'copo de nieve grueso'
+  };
   var m = {};
-  Object.keys(t).forEach(function(k){ Array.from(t[k]).forEach(function(ch){ m[ch.codePointAt(0)] = k; }); });
+  Object.keys(t).forEach(function(ch){ m[ch.codePointAt(0)] = t[ch]; });
   return m;
 })();
+/* «U+2665»: el código del carácter, para nombrar lo que no tiene nombre en la lista */
+function simCodigo(cp){ var h = cp.toString(16).toUpperCase(); while(h.length < 4) h = '0' + h; return 'U+' + h; }
 var SIM_RE_PICTO = (function(){ try{ return new RegExp('\\p{Extended_Pictographic}', 'u'); }catch(e){ return null; } })();
 function simLimpia(s){
   s = String(s == null ? '' : s);
@@ -3270,7 +3291,7 @@ function simTextoPDF(s, conFuente){
     if((cp >= 0x20 && cp <= 0x7E) || (cp >= 0xA0 && cp <= 0xFF) || cp === 9 || cp === 10 || cp === 13){ out += ch; return; }
     if(conFuente && simTiene(cp)){ out += ch; return; }
     if(!conFuente && SIM_LATIN[cp]){ out += SIM_LATIN[cp]; return; }
-    out += '\u0001' + (SIM_NOMBRES[cp] || (simEsEmoji(cp, ch) ? 'emoji' : 'símbolo')) + '\u0002';
+    out += '\u0001' + (SIM_NOMBRES[cp] || ((simEsEmoji(cp, ch) ? 'emoji ' : 'símbolo ') + simCodigo(cp))) + '\u0002';   /* auditoría 12/12 */
   });
   return out.replace(/([^\s"'(\u0001])\u0001/g, '$1 \u0001').replace(/\u0002([^\s"').,;:!?\u0002])/g, '\u0002 $1')
             .replace(/\u0001/g, '(').replace(/\u0002/g, ')');
@@ -3698,7 +3719,7 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v123';   /* v123 · símbolos del grabado: botones con los habituales; el PDF los escribe (fuente de símbolos) y el Word los deja tal cual (Jorge, 12/12) */
+const APP_VERSION='v124';   /* v124 · auditoría 12/12 (p. 5): en el PDF sin la fuente de símbolos, cada símbolo con su nombre propio (♥ «corazón lleno», ♡ «corazón de contorno») o con su código */   /* v123 · símbolos del grabado: botones con los habituales; el PDF los escribe (fuente de símbolos) y el Word los deja tal cual (Jorge, 12/12) */
 /* v122 (anterior): */    /* v122 · posible duplicado: dos pedidos PRO de la misma cuenta, mismo cliente y mismas alianzas en menos de una semana no entran solos (sale «NO CUADRA» con el número del otro) (auditoría de seguimiento, 10/12) */
 /* v121 */   /* v121 · aviso de cotización: un pedido del configurador profesional cuya cotización del oro no es la que tenía la web a esa hora (tarifas/actual y config/historialAdmin) no entra solo: sale «NO CUADRA» y se marca a mano (Jorge, 10/12) */
 /* v120 */   /* v120 · plazos a medida: 10-20 dias, y 20-30 con engastes o en encargos y grabados especiales; fecha concreta con prioridad; urgente con suplemento por pieza (Jorge, 10/12) */
