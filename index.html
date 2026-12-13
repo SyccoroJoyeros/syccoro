@@ -959,7 +959,7 @@ function parseModeloRef(raw){
 
   // 3. Ancho opcional (2-4 dígitos seguidos de guion y antes del modelo de 3 dígitos)
   //    Ej: "40-807", "55-100", "035-100" → se acepta si después hay <modelo>
-  const mAncho=resto.match(/^(\d{2,4})-(\d{3})(.*)$/);
+  const mAncho=resto.match(/^(\d{2,4})-(\d{5}(?=\D|$)|\d{3})(.*)$/);   // v126 · también los modelos de 5 cifras (10511)
   if(mAncho){
     const anchoCod=mAncho[1];
     result.ancho=parseInt(anchoCod)/10;
@@ -967,7 +967,7 @@ function parseModeloRef(raw){
     resto=mAncho[3]; // resto = colores + acabados + sufijos
   } else {
     // 4. Sin ancho — solo modelo de 3 dígitos seguido de lo que venga
-    const mModelo=resto.match(/^(\d{3})(.*)$/);
+    const mModelo=resto.match(/^(\d{5}(?=\D|$)|\d{3})(.*)$/);   // v126 · también los de 5 cifras
     if(mModelo){
       result.ref=mModelo[1];
       resto=mModelo[2];
@@ -3207,7 +3207,7 @@ function acabadoPartesDe(al){const hl=al.hechLabel||'';const AMRO=['Am/Rojo Lisa
 // v104 · Engastes para el cliente, una piedra distinta por línea y con las mismas palabras que la web: «3 circonitas (0,015 ct, boca cuadrada)»
 function engClienteLineas(al){return String((al&&al.engDesc)||'').split('+').map(s=>s.trim()).filter(Boolean).map(p=>{const m=p.match(/^(\d+)\s*x\s*(Circ|Diam)\.?\s*([\d.,]+)\s*ct\s*(?:\((redonda|cuadrada)\))?$/i);if(!m)return p;const n=parseInt(m[1],10);const esD=m[2].toLowerCase()==='diam';return n+' '+(esD?(n>1?'diamantes':'diamante'):(n>1?'circonitas':'circonita'))+' ('+m[3].replace('.',',')+' ct'+(m[4]?', boca '+m[4].toLowerCase():'')+')';});}
 const LOGO_PNG_B64='';function descClienteAlianza(al){const badge=al.badge||'';const detalle=al.detalle||'';let metal='';if(badge.startsWith('18K'))metal='Oro 18K';else if(badge.startsWith('9K'))metal='Oro 9K';else if(badge.toLowerCase().includes('plata')||badge.startsWith('AG'))metal='Plata';else metal=badge.split('·')[0].trim();const acabado=acabadoClienteDe(al);const tmTalla=detalle.match(/T(\d+)/);const talla=tmTalla?'Talla '+tmTalla[1]:'';const tmAncho=detalle.match(/(\d+\.?\d*)mm\s*×/);const _anN=tmAncho?parseFloat(tmAncho[1]):NaN;const ancho=tmAncho?((_anN>=20?String(_anN/10):tmAncho[1])+'mm ancho'):'';const tmGrosor=detalle.match(/×\s*([\d.]+)mm/);const grosor=tmGrosor?tmGrosor[1]+'mm alto':'';let perfil=perfilClienteDesdeDetalle(detalle);
-if(!perfil&&metal!=='Plata'){const _mm=String(al.modelo||'').match(/-(\d{3})[A-Z(]/);const _pv=al.perfil||(_mm?REF_PERFIL[_mm[1]]:'');if(_pv&&PERFIL_TXT[_pv])perfil=PERFIL_TXT[_pv];}
+if(!perfil&&metal!=='Plata'){const _mm=String(al.modelo||'').match(/-(\d{5}|\d{3})[A-Z(]/);const _pv=al.perfil||(_mm?REF_PERFIL[_mm[1]]:'');if(_pv&&PERFIL_TXT[_pv])perfil=PERFIL_TXT[_pv];}
 // Línea 1: orden según referencia — metal · alto · ancho · perfil · hechura
 const partes=[metal,grosor,ancho,perfil,acabado].filter(Boolean);
 // Línea 2: extras (confort, rodio, etc.)
@@ -3719,7 +3719,7 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v125';   /* v125 · el grabado va al Word TAL CUAL se escribió (Jorge, 12/12: «fábrica graba como le pongas»): sin pasarlo a mayúsculas y sin cambiar comillas ni rayas; aviso junto al texto y los grabados a la vista antes de generar */   /* v124 · auditoría 12/12 (p. 5): en el PDF sin la fuente de símbolos, cada símbolo con su nombre propio (♥ «corazón lleno», ♡ «corazón de contorno») o con su código */   /* v123 · símbolos del grabado: botones con los habituales; el PDF los escribe (fuente de símbolos) y el Word los deja tal cual (Jorge, 12/12) */
+const APP_VERSION='v126';   /* v126 · auditoría 13/12 (p. 5): los modelos de 5 cifras (10511) se leen enteros en la referencia; antes se leía «105» y el resto se tomaba por colores */   /* v125 · el grabado va al Word TAL CUAL se escribió (Jorge, 12/12: «fábrica graba como le pongas»): sin pasarlo a mayúsculas y sin cambiar comillas ni rayas; aviso junto al texto y los grabados a la vista antes de generar */   /* v124 · auditoría 12/12 (p. 5): en el PDF sin la fuente de símbolos, cada símbolo con su nombre propio (♥ «corazón lleno», ♡ «corazón de contorno») o con su código */   /* v123 · símbolos del grabado: botones con los habituales; el PDF los escribe (fuente de símbolos) y el Word los deja tal cual (Jorge, 12/12) */
 /* v122 (anterior): */    /* v122 · posible duplicado: dos pedidos PRO de la misma cuenta, mismo cliente y mismas alianzas en menos de una semana no entran solos (sale «NO CUADRA» con el número del otro) (auditoría de seguimiento, 10/12) */
 /* v121 */   /* v121 · aviso de cotización: un pedido del configurador profesional cuya cotización del oro no es la que tenía la web a esa hora (tarifas/actual y config/historialAdmin) no entra solo: sale «NO CUADRA» y se marca a mano (Jorge, 10/12) */
 /* v120 */   /* v120 · plazos a medida: 10-20 dias, y 20-30 con engastes o en encargos y grabados especiales; fecha concreta con prioridad; urgente con suplemento por pieza (Jorge, 10/12) */
@@ -9169,7 +9169,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
      18K-P15-45-362BRA-R · 40-200A-B-1PR · E-60-821A-B · SGI-50-819R-H · 50-806-SGI
      v110 · también Grecas, Nombres y MapaMundi: 45-G10ABA-E · 40-N15A-B · 40-MM20A
      v111 · MapaMundi con hemisferio (N norte · S sur) delante del color: 40-MM20NA · 40-MM20S */
-  var RX_MOD_NUEVO = '(?:\\d{3}|G\\d{2}|N\\d{2}|MM\\d{2})';      // 3 cifras, o G/N/MM + 2 cifras (no choca con SB-, ZA-, VA-…)
+  var RX_MOD_NUEVO = '(?:\\d{5}(?=\\D|$)|\\d{3}|G\\d{2}|N\\d{2}|MM\\d{2})';   // v126 · y los de 5 cifras (10511)      // 3 cifras, o G/N/MM + 2 cifras (no choca con SB-, ZA-, VA-…)
   function leerRefNueva(raw){
     var s = String(raw || '').toUpperCase().replace(/\s+/g, '');
     var metal = null, mM = s.match(/^(18K|9K|AG)-?/);
