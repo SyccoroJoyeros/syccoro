@@ -3788,7 +3788,8 @@ if(p.estado==='pendiente'&&fechaCreacion&&!isNaN(fechaCreacion)){const dias=Math
 //  Las funciones «syFusion…», «pres…» y «exiFusion…» son puras (no tocan
 //  pantalla ni almacenamiento): se prueban solas.
 // ═══════════════════════════════════════════════════════════════════════════
-const APP_VERSION='v129';   /* v129 · 14/12 tarde: calendario de cierres de fábrica (Jorge, Navidad 2026): en un cierre, el PDF de un presupuesto a medida da la fecha desde la que se entrega (y no ofrece urgente) y el correo de pedido confirmado también.
+const APP_VERSION='v130';   /* v130 · 14/12 noche: auditoría de la noche: anular en la web de una vez (se comprueba que no haya salido; ENVIADO no se pisa), el stock de Express se repone solo al confirmarse, un aviso de anulación dudoso queda «sin confirmar» (no «registrado») hasta revisarlo, los cuatro hechos de cada anulación a la vista y, en un cierre, «pedido confirmado» sin «en fabricación».
+   v129 · 14/12 tarde: calendario de cierres de fábrica (Jorge, Navidad 2026): en un cierre, el PDF de un presupuesto a medida da la fecha desde la que se entrega (y no ofrece urgente) y el correo de pedido confirmado también.
    v128 · 14/12 tarde: auditoría de la tarde: aviso de anulación con una sola solicitud por pedido («registrado»), sin el nombre del cliente y con el enlace a Mis pedidos; anulaciones «pendientes de sincronizar» que se completan solas; piedras sin boca («3P») = referencia incompleta; validez del presupuesto con su fecha y condiciones con tildes, en 7,5 pt.
    v127 · 14/12: al anular un pedido de la web se avisa a la joyería por email (decisión de Jorge) */
 /* v126 (anterior) */    /* v126 · auditoría 13/12 (p. 5): los modelos de 5 cifras (10511) se leen enteros en la referencia; antes se leía «105» y el resto se tomaba por colores */   /* v125 · el grabado va al Word TAL CUAL se escribió (Jorge, 12/12: «fábrica graba como le pongas»): sin pasarlo a mayúsculas y sin cambiar comillas ni rayas; aviso junto al texto y los grabados a la vista antes de generar */   /* v124 · auditoría 12/12 (p. 5): en el PDF sin la fuente de símbolos, cada símbolo con su nombre propio (♥ «corazón lleno», ♡ «corazón de contorno») o con su código */   /* v123 · símbolos del grabado: botones con los habituales; el PDF los escribe (fuente de símbolos) y el Word los deja tal cual (Jorge, 12/12) */
@@ -6628,12 +6629,20 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
           +'Plazo orientativo de entrega: 24/48 h en días laborables, sujeto a disponibilidad, horario de recepción del pedido y servicio de transporte.\n'+pie };   // v117
     }
     var cierreP=cierreQueAfecta(/^\d{1,2}\/\d{1,2}\/\d{4}/.test(p.webFecha||'') ? p.webFecha : (p.importadoEn||null));   /* v129 · el día del pedido */
+    /* v130 · auditoría 14/12 noche (p. 5): en un cierre no se dice «en fabricación» (aún no ha empezado), sino que está
+       confirmado y desde cuándo se entrega. «En fabricación» queda para cuando de verdad empieza. */
+    if(cierreP) return { asunto:'Syccoro · pedido '+(p.webNumero||'')+' confirmado',
+      texto:'Hola'+quien+':\n\n'
+        +'Hemos recibido y confirmado tu pedido '+(p.webNumero||'')+'.\n'
+        +(p.webCliente?('Cliente: '+p.webCliente+'\n'):'')
+        +'Alianzas: '+uds+'\n\n'
+        +'Por el cierre de '+cierreP.motivo+' (la fábrica cierra '+cierreDiasTxt(cierreP)+'), las entregas se reanudarán '+cierreEntregaTxt(cierreP)+'.\n'
+        +'Te avisaremos en cuanto salga hacia tu joyería.\n'+pie };
     return { asunto:'Syccoro · pedido '+(p.webNumero||'')+' confirmado y en fabricación',
       texto:'Hola'+quien+':\n\n'
         +'Tu pedido '+(p.webNumero||'')+' está CONFIRMADO y en fabricación.\n'
         +(p.webCliente?('Cliente: '+p.webCliente+'\n'):'')
         +'Alianzas: '+uds+'\n\n'
-        +(cierreP?('Por el cierre de '+cierreP.motivo+' (la fábrica cierra '+cierreDiasTxt(cierreP)+'), se entregará '+cierreEntregaTxt(cierreP)+'.\n'):'')   /* v129 */
         +'Te avisaremos en cuanto salga hacia tu joyería.\n'+pie };
   }
   /* Envía la confirmación de los pedidos del archivo con esos id que aún no la tengan, y lo
@@ -6669,23 +6678,28 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
      real de la web (configurador o Express) y la web ya lo marca como anulado. No sale para pedidos sin correo ni para
      direcciones de Syccoro (pruebas internas), ni para los eliminados (pruebas), ni para anulaciones que llegan de otro
      dispositivo (avisó el que anuló), ni para las anuladas antes de la v127.
-     v128 · auditoría 14/12 tarde (p. 5):
-     · UNA solicitud por pedido aunque se pierda la respuesta: el aviso se escribe en mail/<anulacion-número> (la misma
-       clave en todos los intentos y dispositivos). Si ya existe, las reglas no dejan reescribirlo (permission-denied) y
-       se da por registrado: antes se ha leído o marcado el pedido en la nube con esta sesión, así que no falta permiso.
-     · «Aviso registrado» (la cola de correo lo tiene); «enviado» queda para la confirmación del servicio.
-     · El correo lleva número, estado y enlace a Mis pedidos; sin el nombre del cliente final.
-     · Cada intento deja webAnulIntentos, webAnulUltimo y webAnulMotivo. La cola empieza por los que llevan más tiempo sin
-       intentarse (diez por vuelta): con más de diez, ninguno se queda siempre fuera.
-     · La anulación hecha aquí queda «pendiente de sincronizar» (webAnulNubePend) hasta que la web la confirma
-       (webAnulNubeEn) y, si se repuso stock, hasta que ese stock está publicado (webAnulStockPend). Al sincronizar se
-       completa sola; si en la web el pedido ya figura ENVIADO, no se pisa: se avisa (webAnulConflicto). La reposición
-       sigue con su clave: aunque se repita, las unidades vuelven una sola vez. */
+     v128 · auditoría 14/12 tarde (p. 5): una sola solicitud por pedido (mail/anulacion-<número>, la misma clave en todos
+     los intentos y dispositivos); «registrado», no «enviado»; número, estado y enlace a Mis pedidos, sin el cliente final;
+     cola de reintentos por el intento más antiguo (diez por vuelta), con motivo y último intento; anulación «pendiente de
+     sincronizar» hasta que la web la confirma; ENVIADO en la web no se pisa.
+     v130 · auditoría 14/12 noche (p. 3):
+     · ANULAR DE UNA VEZ: se lee el estado del pedido en la web y, si permite anular, se marca en la misma operación
+       (transacción de Firestore), igual al anular que al reintentar. Si ya figura ENVIADO, no se toca, no se repone el
+       stock y no se avisa: queda «En la web figura ENVIADO: revísalo».
+     · EXPRESS: el stock se repone SOLO cuando la web confirma la anulación (antes, al pulsar «Anular»). Mientras tanto queda
+       pendiente (webAnulRepo) y esas unidades siguen fuera de la venta. La clave de siempre ('wa'+webId) evita reponer
+       dos veces aunque se confirme en dos dispositivos.
+     · AVISO DUDOSO: antes de escribir el aviso se mira si ya existe (si las reglas dejan leer la cola de correo; hoy no).
+       Un permission-denied ya no se da por registrado: puede ser que ya estuviera o que no se pudiera crear. Queda
+       «Anulación registrada. No hemos podido confirmar el aviso a la joyería», a la vista y sin otro envío a ciegas, hasta
+       que se pulse «Ya avisé a la joyería».
+     · CUATRO HECHOS en los archivados: anulación en la web, stock, aviso y correo.
+     · Al publicar el stock, lo repuesto solo se da por publicado si lo publicado coincide con el stock de ese momento. */
   var CORREOS_SYCCORO=['alianzas@syccoro.es','syccorojoyeros@gmail.com'];
   var MIS_PEDIDOS_URL='https://syccorojoyeros.github.io/syccoro-web/mis-pedidos.html';   /* v128 */
   function webAnulAvisable(p){
     var em=String((p&&p.webEmail)||'').trim().toLowerCase();
-    return !!(p && (p.esWebPro||p.esExpress) && em && CORREOS_SYCCORO.indexOf(em)===-1 && !p.webAnulAvisoEn);
+    return !!(p && (p.esWebPro||p.esExpress) && em && CORREOS_SYCCORO.indexOf(em)===-1 && !p.webAnulAvisoEn && !p.webAnulAvisoDuda);
   }
   /* v128 · la clave del aviso: la misma en todos los intentos y dispositivos (el número del pedido, o su id en la nube) */
   function webAnulClave(p){
@@ -6718,21 +6732,45 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
   function webAnulPendiente(p){
     return !!(p && p.webAnulado && !p.webAnulConflicto && (webAnulNubePendiente(p) || (p.webAnulPend && webAnulAvisable(p))));
   }
-  /* v128 · en los archivados: lo que le falta a una anulación hecha aquí */
+  function webRepoTxt(lin){ return (lin||[]).map(function(l){ return 'nº'+l.talla+'×'+l.cant; }).join(' · '); }
+  function webCorreoTxt(e){ e=String(e||'').toUpperCase(); return e==='SUCCESS'?'✓ el servicio lo ha enviado':(e==='ERROR'?'✗ el servicio dio error':'⏳ en la cola del servicio'); }
+  /* v130 · en los archivados: los cuatro hechos de una anulación hecha aquí (web, stock, aviso y correo) */
   function webAnulEstadoHtml(p){
     if(!p || !p.webAnulado) return '';
     var B='font-weight:700;padding:1px 8px;border-radius:10px;font-size:8.5px;letter-spacing:.5px;margin-left:4px;';
     var h='';
-    if(p.webAnulConflicto && !p.webAnulNubeEn) h+='<span style="background:#FFF1D6;color:#8A4B00;'+B+'">⚠️ En la web figura ENVIADO: revísalo</span>';
+    var choque=p.webAnulConflicto && !p.webAnulNubeEn;
+    var repoPend=!!(p.webAnulRepo && p.webAnulRepo.length);
+    if(choque) h+='<span style="background:#FFF1D6;color:#8A4B00;'+B+'">⚠️ En la web figura ENVIADO: revísalo</span>';
     else if(webAnulNubePendiente(p) || p.webAnulStockPend) h+='<span style="background:#FFF6DB;color:#7A5A00;'+B+'">⏳ Anulación pendiente de sincronizar</span>';
-    if(p.webAnulPend && webAnulAvisable(p) && !p.webAnulConflicto) h+='<span style="background:#EEF3FF;color:#24408E;'+B+'">📧 Aviso pendiente</span>';
-    if(!h) return '';
-    return h+'<div style="font-size:9px;color:#7A5A00;margin-top:2px;">'
+    if(p.webAnulAvisoDuda && !p.webAnulAvisoRevisado) h+='<span style="background:#FFF1D6;color:#8A4B00;'+B+'">⚠️ Aviso sin confirmar</span>';
+    else if(p.webAnulPend && webAnulAvisable(p) && !choque) h+='<span style="background:#EEF3FF;color:#24408E;'+B+'">📧 Aviso pendiente</span>';
+    var esNueva=!!(p.webAnulNubeEn || p.webAnulNubePend || p.webAnulConflicto || p.webAnulAvisoEn || p.webAnulAvisoDuda || p.webAnulPend || repoPend || p.webAnulRepoHecha);
+    if(!esNueva) return h;   /* anuladas antes de la v128: no hay datos de cada paso */
+    var web = choque ? '⚠️ figura enviado; no se ha anulado allí' : (webAnulNubePendiente(p) ? '⏳ pendiente de marcar' : (p.webAnulNubeEn ? '✓ anulado' : '— sin datos'));
+    var stock = !p.esExpress ? '' : (repoPend ? (choque ? '✗ no se repone (el pedido salió)' : '⏳ se repondrá al confirmarse ('+webRepoTxt(p.webAnulRepo)+')')
+      : (p.webAnulStockPend ? '⏳ repuesto, falta publicarlo' : (p.webAnulRepoHecha ? '✓ repuesto'+(p.webAnulRepoTxt?' ('+p.webAnulRepoTxt+')':'') : '— sin reponer')));
+    var aviso = p.webAnulAvisoEn ? '✓ registrado' : (p.webAnulAvisoDuda ? (p.webAnulAvisoRevisado ? '✓ avisada a mano' : '⚠️ no hemos podido confirmarlo') : ((p.webAnulPend && webAnulAvisable(p) && !choque) ? '⏳ pendiente' : '— sin aviso'));
+    var correo = p.webAnulCorreo ? webCorreoTxt(p.webAnulCorreo) : (p.webAnulAvisoEn || p.webAnulAvisoDuda ? 'sin datos desde aquí' : '—');
+    h+='<div style="font-size:9px;color:#3A3A48;margin-top:2px;">Web: '+web+(stock?' · Stock: '+stock:'')+' · Aviso: '+aviso+' · Correo: '+correo+'</div>';
+    if(p.webAnulAvisoDuda && !p.webAnulAvisoRevisado) h+='<div style="font-size:9px;color:#8A4B00;margin-top:2px;">Anulación registrada. No hemos podido confirmar el aviso a la joyería: avísala tú y pulsa «Ya avisé a la joyería». No se vuelve a enviar a ciegas.</div>';
+    else if(webAnulPendiente(p) || p.webAnulStockPend) h+='<div style="font-size:9px;color:#7A5A00;margin-top:2px;">'
       +(p.webAnulUltimo ? 'Último intento: '+new Date(p.webAnulUltimo).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
           +(p.webAnulMotivo?' · '+escHtml(p.webAnulMotivo):'')+'. ' : '')
-      +(p.webAnulConflicto ? 'No se reintenta: decide tú qué hacer con este pedido.' : 'Se completa solo al conectar o al buscar pedidos.')+'</div>';
+      +'Se completa solo al conectar o al buscar pedidos.</div>';
+    else if(choque) h+='<div style="font-size:9px;color:#8A4B00;margin-top:2px;">No se reintenta: decide tú qué hacer con este pedido.</div>';
+    return h;
   }
-  function webAnulCuantas(arr){ return arr.filter(function(p){ return webAnulPendiente(p) || (p.webAnulado && p.webAnulStockPend) || (p.webAnulConflicto && !p.webAnulNubeEn); }).length; }
+  function webAnulBotonRevisar(p){
+    return (p && p.webAnulado && p.webAnulAvisoDuda && !p.webAnulAvisoRevisado)
+      ? '<button class="btn-drive-save" onclick="webAnulRevisado('+p.id+')" style="background:#8A4B00;font-size:9.5px;padding:4px 9px;">✓ Ya avisé a la joyería</button>' : '';
+  }
+  window.webAnulRevisado=function(id){
+    var dia=new Date().toLocaleDateString('es-ES');
+    webAnulApunta(id, function(x){ x.webAnulAvisoRevisado=Date.now(); x.notas=(x.notas||'')+'\n✓ Aviso de anulación hecho a mano el '+dia; });
+    mostrarToast('✓ Apuntado: la joyería está avisada.');
+  };
+  function webAnulCuantas(arr){ return arr.filter(function(p){ return webAnulPendiente(p) || (p.webAnulado && (p.webAnulStockPend || (p.webAnulRepo && p.webAnulRepo.length && !p.webAnulConflicto))) || (p.webAnulConflicto && !p.webAnulNubeEn) || (p.webAnulAvisoDuda && !p.webAnulAvisoRevisado); }).length; }
   var _webAnulVuelo={};   /* avisos saliendo ahora mismo: no se piden dos veces */
   function webAvisarAnulacion(ids){
     if(!db || !ids || !ids.length) return Promise.resolve(0);
@@ -6741,58 +6779,109 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
     if(!lista.length) return Promise.resolve(0);
     lista.forEach(function(p){ _webAnulVuelo[p.id]=1; });
     return Promise.all(lista.map(function(p){
-      var m=webTextoAnulacion(p);
-      return db.collection('mail').doc(webAnulClave(p)).set({ to:[p.webEmail], message:{ subject:m.asunto, text:m.texto } })
-        .then(function(){ return {id:p.id, ok:true}; }, function(err){
-          /* ya estaba registrado (un intento cuya respuesta se perdió, u otro dispositivo): no se puede reescribir */
-          if(err && err.code==='permission-denied') return {id:p.id, ok:true, ya:true};
-          return {id:p.id, ok:false, motivo:traducirError(err)};
+      var ref=db.collection('mail').doc(webAnulClave(p)), m=webTextoAnulacion(p);
+      /* v130 · ¿ya está en la cola? Solo se sabe si las reglas dejan leerla (hoy no): entonces un duplicado queda comprobado */
+      return ref.get().then(function(s){ return { leido:true, existe:!!s.exists, estado:s.exists ? ((((s.data()||{}).delivery)||{}).state||'') : '' }; },
+                            function(err){ return { leido:false, err:err }; })
+        .then(function(l){
+          if(l.leido && l.existe) return {id:p.id, ok:true, ya:true, correo:l.estado};
+          if(!l.leido && !(l.err && l.err.code==='permission-denied')) return {id:p.id, ok:false, motivo:traducirError(l.err)};   /* sin conexión: se reintenta */
+          return ref.set({ to:[p.webEmail], message:{ subject:m.asunto, text:m.texto } })
+            .then(function(){ return {id:p.id, ok:true}; }, function(err){
+              /* v130 · un rechazo por permisos ya no es «registrado»: o ya estaba o no se pudo crear. Si se pudo leer y no
+                 estaba, es que no se pudo crear. En los dos casos, a la vista y sin otro envío a ciegas. */
+              if(err && err.code==='permission-denied') return {id:p.id, duda:true, sinPermiso:l.leido};
+              return {id:p.id, ok:false, motivo:traducirError(err)};
+            });
         });
     })).then(function(rs){
       lista.forEach(function(p){ delete _webAnulVuelo[p.id]; });
-      var arr=loadArchivo(), ahora=Date.now(), dia=new Date().toLocaleDateString('es-ES'), ok=0, mal=0;
+      var arr=loadArchivo(), ahora=Date.now(), dia=new Date().toLocaleDateString('es-ES'), ok=0, mal=0, duda=0;
       rs.forEach(function(r){
         var x=arr.find(function(y){ return y.id===r.id; }); if(!x) return;
         x.webAnulIntentos=(x.webAnulIntentos||0)+1; x.webAnulUltimo=ahora;
         if(r.ok){
           ok++;
           x.webAnulAvisoEn=ahora; delete x.webAnulPend; delete x.webAnulMotivo; x.lastModified=ahora;
-          x.notas=(x.notas||'')+'\n📧 Aviso de anulación registrado para el profesional el '+dia+(r.ya?' (ya constaba en la cola de correo)':'');
+          if(r.correo) x.webAnulCorreo=r.correo;
+          x.notas=(x.notas||'')+'\n📧 Aviso de anulación registrado para el profesional el '+dia+(r.ya?' (ya estaba en la cola de correo: comprobado)':'');
+        } else if(r.duda){
+          duda++;
+          x.webAnulAvisoDuda=ahora; delete x.webAnulPend; x.lastModified=ahora;
+          x.webAnulMotivo=r.sinPermiso?'la cola de correo no dejó crear el aviso':'no hemos podido confirmar el aviso a la joyería';
+          x.notas=(x.notas||'')+'\n⚠️ '+dia+': anulación registrada. No hemos podido confirmar el aviso a la joyería'+(r.sinPermiso?' (la cola de correo no dejó crearlo)':'')+'. Avísala tú y pulsa «Ya avisé a la joyería».';
         } else { mal++; x.webAnulMotivo='el aviso no se pudo registrar ('+r.motivo+')'; }
       });
       saveArchivo(arr);
       webAnulRepintar();
       setTimeout(function(){
-        if(mal) mostrarToast('⚠️ El aviso de anulación no se pudo registrar'+(mal>1?' en '+mal+' pedidos':'')+'. Se reintentará solo al sincronizar; si corre prisa, avisa tú al profesional.');
+        if(duda) mostrarToast('⚠️ Anulación registrada. No hemos podido confirmar el aviso a la joyería'+(duda>1?' ('+duda+' pedidos)':'')+': avísala tú; queda a la vista en los archivados y no se vuelve a enviar a ciegas.');
+        else if(mal) mostrarToast('⚠️ El aviso de anulación no se pudo registrar'+(mal>1?' en '+mal+' pedidos':'')+'. Se reintentará solo al sincronizar; si corre prisa, avisa tú al profesional.');
         else mostrarToast('📧 Aviso de anulación registrado'+(ok>1?' ('+ok+' pedidos)':'')+': el servicio de correo se lo enviará al profesional.');
       },1900);
       return ok;
     }).catch(function(){ lista.forEach(function(p){ delete _webAnulVuelo[p.id]; }); return 0; });
   }
-  /* v128 · marca en la web la anulación hecha aquí; si no se puede, queda pendiente y se reintenta sola al sincronizar */
-  function webAnulNube(p, nubeDoc){
-    var id=p.id, num=p.webNumero||'Pedido';
-    return nubeDoc(p).then(function(ref){
-      if(!ref){
-        webAnulApunta(id, function(x){ delete x.webAnulNubePend; delete x.webAnulPend; x.webAnulMotivo='el pedido no está en la web: no hay nada que marcar ni que avisar'; });
-        mostrarToast('🚫 Anulado aquí. El pedido no está en la web (¿importado solo por JSON?): no hay nada que marcar allí.');
-        return;
-      }
-      return ref.update({estado:'anulado', anuladoEn: firebase.firestore.FieldValue.serverTimestamp()})
-        .then(function(){
-          webAnulApunta(id, function(x){ x.webAnulNubeEn=Date.now(); delete x.webAnulNubePend; delete x.webAnulMotivo; });
-          mostrarToast('🚫 '+num+' anulado en la web y en la calculadora.');
-          return webAvisarAnulacion([id]);
-        });
-    }).catch(function(err){
-      webAnulApunta(id, function(x){ x.webAnulUltimo=Date.now(); x.webAnulIntentos=(x.webAnulIntentos||0)+1; x.webAnulMotivo='la web no respondió ('+traducirError(err)+')'; }, true);
-      mostrarToast('🚫 Anulado aquí, pero aún NO en la web ('+traducirError(err)+'). Queda «pendiente de sincronizar»: se reintenta solo al conectar.');
+  /* v130 · anular en la web DE UNA VEZ: se lee el estado y, si permite anular, se marca en la misma transacción.
+     Devuelve 'anulado' (marcado ahora), 'ya-anulado', 'enviado' (no se toca) o 'no-existe'. */
+  function webAnulTransaccion(ref){
+    return db.runTransaction(function(t){
+      return t.get(ref).then(function(s){
+        if(!s.exists) return 'no-existe';
+        var est=String((s.data()||{}).estado||'');
+        if(est==='anulado') return 'ya-anulado';
+        if(est==='enviado') return 'enviado';
+        t.update(ref, {estado:'anulado', anuladoEn: firebase.firestore.FieldValue.serverTimestamp()});
+        return 'anulado';
+      });
     });
   }
-  /* v128 · stock repuesto por una anulación: pendiente hasta que lo publicado coincide con el stock de aquí */
+  /* v130 · lo que sigue a la respuesta de la web, igual al anular (directo: con avisos en pantalla) y al reintentar.
+     Devuelve una promesa con true si toca mandar el aviso a la joyería. */
+  function webAnulTrasNube(id, res, directo){
+    var x0=loadArchivo().find(function(y){ return y.id===id; }); if(!x0) return Promise.resolve(false);
+    var num=x0.webNumero||'Pedido', hoy=new Date().toLocaleDateString('es-ES'), lin=(x0.webAnulRepo||[]).slice();
+    if(res==='enviado'){
+      webAnulApunta(id, function(x){ x.webAnulConflicto=true; delete x.webAnulNubePend; delete x.webAnulPend; x.webAnulMotivo='en la web figura enviado';
+        x.notas=(x.notas||'')+'\n⚠️ '+hoy+': en la web el pedido figura ENVIADO; la anulación de aquí no se ha aplicado allí'+(lin.length?' y el stock NO se ha repuesto':'')+'. Revísalo.'; });
+      if(directo) mostrarToast('⚠️ '+num+': en la web ya figura ENVIADO. No se ha anulado allí'+(lin.length?', no se repone el stock':'')+' y no se avisa a la joyería. Revísalo.');
+      return Promise.resolve(false);
+    }
+    webAnulApunta(id, function(x){
+      if(res==='no-existe'){ delete x.webAnulNubePend; delete x.webAnulPend; x.webAnulMotivo='el pedido no está en la web: no hay nada que marcar ni que avisar'; }
+      else {
+        x.webAnulNubeEn=x.webAnulNubeEn||Date.now(); delete x.webAnulNubePend; delete x.webAnulMotivo;
+        if(res==='anulado' && !directo) x.notas=(x.notas||'')+'\n🚫 Anulación sincronizada con la web el '+hoy;
+      }
+      if(lin.length){ delete x.webAnulRepo; x.webAnulRepoHecha=Date.now(); x.webAnulRepoTxt=webRepoTxt(lin); x.webAnulStockPend=true;
+        x.notas=(x.notas||'')+'\n📦 Stock repuesto el '+hoy+' ('+webRepoTxt(lin)+')'; }
+    });
+    var pasos=Promise.resolve();
+    if(lin.length) pasos=webExpReponer(lin, num, x0).then(function(ok){
+      /* solo si lo publicado coincide con el stock de ahora (si entraron otros movimientos mientras, queda pendiente) */
+      if(ok && !exiSinPublicar(exiLoad())) webAnulApunta(id, function(x){ delete x.webAnulStockPend; });
+    });
+    if(directo) mostrarToast(res==='no-existe'
+      ? '🚫 Anulado aquí. El pedido no está en la web (¿importado solo por JSON?): no hay nada que marcar allí'+(lin.length?'; stock repuesto':'')+'.'
+      : '🚫 '+num+' anulado en la web y en la calculadora'+(lin.length?'; stock repuesto':'')+'.');
+    return pasos.then(function(){ return res!=='no-existe'; });
+  }
+  /* v128/v130 · anular en la web lo anulado aquí; si no se puede, queda pendiente y se reintenta solo al sincronizar */
+  function webAnulNube(p, nubeDoc){
+    var id=p.id;
+    return nubeDoc(p).then(function(ref){
+      if(!ref) return webAnulTrasNube(id, 'no-existe', true);
+      return webAnulTransaccion(ref).then(function(res){ return webAnulTrasNube(id, res, true); });
+    }).then(function(avisar){ if(avisar) return webAvisarAnulacion([id]); }, function(err){
+      webAnulApunta(id, function(x){ x.webAnulUltimo=Date.now(); x.webAnulIntentos=(x.webAnulIntentos||0)+1; x.webAnulMotivo='la web no respondió ('+traducirError(err)+')'; }, true);
+      mostrarToast('🚫 Anulado aquí, pero aún NO en la web ('+traducirError(err)+'). Queda «pendiente de sincronizar»'+(p.webAnulRepo&&p.webAnulRepo.length?'; el stock se repondrá cuando se confirme':'')+'.');
+    });
+  }
+  /* v128/v130 · stock repuesto por una anulación: pendiente hasta que lo publicado coincide con el stock de ahora */
   function webAnulStockReintentar(esDeEsta){
     if(!loadArchivo().some(function(p){ return esDeEsta(p) && p.webAnulado && p.webAnulStockPend; })) return;
     var listo=function(){
+      if(exiSinPublicar(exiLoad())) return;   /* v130 · entraron otros movimientos mientras se publicaba: a la próxima */
       var arr=loadArchivo(), c=false;
       arr.forEach(function(x){ if(esDeEsta(x) && x.webAnulStockPend){ delete x.webAnulStockPend; x.lastModified=Date.now(); c=true; } });
       if(c){ saveArchivo(arr); webAnulRepintar(); }
@@ -6804,9 +6893,9 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
       else window.exiPublicar(false).then(function(ok){ if(ok) listo(); });
     }catch(e){}
   }
-  /* reintento (v128): lo pendiente de las anulaciones hechas aquí. Primero los que llevan más tiempo sin intentarse,
-     diez por vuelta. Si la web aún no lo marca, se marca ahora (salvo si figura ENVIADO: eso no se pisa); con la web ya
-     en «anulado», sale el aviso. */
+  /* reintento (v128/v130): lo pendiente de las anulaciones hechas aquí. Primero los que llevan más tiempo sin intentarse,
+     diez por vuelta. Con la anulación sin confirmar, la transacción de siempre (ENVIADO no se pisa); confirmada, se repone
+     lo que esperaba y sale el aviso. */
   function webAnulReintentar(esDeEsta, nubeDoc){
     if(!db || !auth || !auth.currentUser) return;
     webAnulStockReintentar(esDeEsta);
@@ -6816,48 +6905,36 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
     if(!pend.length) return;
     var ahora=Date.now();
     Promise.all(pend.map(function(p){
+      var porNube=webAnulNubePendiente(p);
       return nubeDoc(p).then(function(ref){
-        if(!ref) return {id:p.id, est:null};
-        return ref.get().then(function(s){
-          var est=s.exists?String((s.data()||{}).estado||''):null;
-          if(est===null || est==='anulado' || est==='enviado' || !webAnulNubePendiente(p)) return {id:p.id, est:est};
-          return ref.update({estado:'anulado', anuladoEn: firebase.firestore.FieldValue.serverTimestamp()})
-            .then(function(){ return {id:p.id, est:'anulado', marcado:true}; });
-        });
+        if(!ref) return {id:p.id, est:'no-existe', porNube:porNube};
+        if(porNube) return webAnulTransaccion(ref).then(function(res){ return {id:p.id, est:res, porNube:true}; });
+        return ref.get().then(function(s){ return {id:p.id, est:s.exists?String((s.data()||{}).estado||''):'no-existe', porNube:false}; });
       }).catch(function(err){ return {id:p.id, err:traducirError(err)}; });
     })).then(function(rs){
-      var arr=loadArchivo(), aviso=[], hoy=new Date().toLocaleDateString('es-ES'), sincro=0, choque=0;
+      var arr=loadArchivo();
       rs.forEach(function(r){
         var x=arr.find(function(y){ return y.id===r.id; }); if(!x) return;
         x.webAnulUltimo=ahora; x.webAnulIntentos=(x.webAnulIntentos||0)+1;
-        if(r.err){ x.webAnulMotivo='la web no respondió ('+r.err+')'; return; }
-        if(r.est===null){
-          if(x.webAnulNubePend || x.webAnulPend){ delete x.webAnulNubePend; delete x.webAnulPend; x.lastModified=ahora; }
-          x.webAnulMotivo='el pedido no está en la web: no hay nada que marcar ni que avisar';
-          return;
-        }
-        if(r.est==='anulado'){
-          if(x.webAnulNubePend && !x.webAnulNubeEn){
-            x.webAnulNubeEn=ahora; delete x.webAnulNubePend; x.lastModified=ahora; sincro++;
-            if(r.marcado) x.notas=(x.notas||'')+'\n🚫 Anulación sincronizada con la web el '+hoy;
-          }
-          delete x.webAnulMotivo;
-          if(x.webAnulPend && webAnulAvisable(x)) aviso.push(x.id);
-          return;
-        }
-        if(r.est==='enviado' && webAnulNubePendiente(x)){
-          x.webAnulConflicto=true; x.lastModified=ahora; choque++;
-          x.webAnulMotivo='en la web figura enviado';
-          x.notas=(x.notas||'')+'\n⚠️ '+hoy+': en la web el pedido figura ENVIADO; la anulación de aquí no se ha aplicado allí. Revísalo.';
-          return;
-        }
-        x.webAnulMotivo='la web aún no lo marca como anulado'+(r.est?' (figura «'+r.est+'»)':'');
+        if(r.err) x.webAnulMotivo='la web no respondió ('+r.err+')';
+        else if(!r.porNube && r.est!=='anulado' && r.est!=='no-existe') x.webAnulMotivo='la web aún no lo marca como anulado'+(r.est?' (figura «'+r.est+'»)':'');
       });
       saveArchivo(arr);
-      webAnulRepintar();
-      if(choque) mostrarToast('⚠️ '+choque+' pedido'+(choque>1?'s':'')+' anulado'+(choque>1?'s':'')+' aquí figura'+(choque>1?'n':'')+' ENVIADO'+(choque>1?'s':'')+' en la web: no se ha tocado. Revísalo en los archivados.');
-      else if(sincro) mostrarToast('🚫 '+(sincro>1?sincro+' anulaciones pendientes ya figuran':'La anulación pendiente ya figura')+' en la web.');
-      if(aviso.length) setTimeout(function(){ webAvisarAnulacion(aviso); }, choque||sincro ? 2500 : 0);
+      var aviso=[], sincro=0, choque=0, paso=Promise.resolve();
+      rs.forEach(function(r){
+        if(r.err) return;
+        if(r.porNube || r.est==='no-existe'){
+          paso=paso.then(function(){ return webAnulTrasNube(r.id, r.est, false).then(function(av){
+            if(r.est==='enviado') choque++; else if(r.est!=='no-existe') sincro++;
+            if(av) aviso.push(r.id); }); });
+        } else if(r.est==='anulado') aviso.push(r.id);
+      });
+      return paso.then(function(){
+        webAnulRepintar();
+        if(choque) mostrarToast('⚠️ '+choque+' pedido'+(choque>1?'s':'')+' anulado'+(choque>1?'s':'')+' aquí figura'+(choque>1?'n':'')+' ENVIADO'+(choque>1?'S':'')+' en la web: no se ha tocado ni se ha repuesto el stock. Revísalo en los archivados.');
+        else if(sincro) mostrarToast('🚫 '+(sincro>1?sincro+' anulaciones pendientes ya figuran':'La anulación pendiente ya figura')+' en la web.');
+        if(aviso.length) setTimeout(function(){ webAvisarAnulacion(aviso); }, choque||sincro ? 2500 : 0);
+      });
     });
   }
   /* v108 · Veredicto de un pedido Express pendiente (mismas tres salidas que en los del configurador):
@@ -7371,6 +7448,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
         +'<div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap;">'
         +'<button class="btn-drive-save" data-wpdf="'+p.id+'" style="background:#1A2F6B;font-size:9.5px;padding:4px 9px;">📄 PDF</button>'
         +(!p.webAnulado?'<button class="btn-drive-save" data-wexdesarch="'+p.id+'" style="background:#6A6A78;font-size:9.5px;padding:4px 9px;">↩ Desarchivar</button>':'')
+        +webAnulBotonRevisar(p)   /* v130 */
         +(webGestion?'<button class="btn-drive-save" data-wexeliminar="'+p.id+'" style="background:#A02020;font-size:9.5px;padding:4px 9px;">🗑 Eliminar</button>':'')
         +'</div></div>';
     }).join('');
@@ -7432,27 +7510,27 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
   window.webExpAnular=function(id){
     var arr=loadArchivo(); var p=arr.find(function(x){ return x.id===id; }); if(!p) return;
     if(!confirm('🚫 ANULAR el pedido Express '+(p.webNumero||'')+' ('+(p.psNum||'')+').\n\n'
+      +'· Primero se comprueba en la web que no haya salido ya: si figura ENVIADO, no se anula allí.\n'
       +(webAnulAvisable(p)
         ? '· En la web quedará marcado como ANULADO y se avisará al profesional por email ('+p.webEmail+').\n'
         : '· En la web quedará marcado como ANULADO (sin email: '+(p.webEmail?'es una dirección de Syccoro, pedido de prueba':'el pedido no tiene correo')+').\n')
       +'· Aquí el asiento de reposición pasa a CADUCADO y sale del Pedido del Día.\n'
       +'· Después se te preguntará si reponer el stock descontado.\n'
       +'· Queda rastro; esto NO borra nada.\n\n¿Continuar?')) return;
-    var reponer=webExpPreguntaReponer(p, 'El pedido queda anulado.');
+    var reponer=webExpPreguntaReponer(p, 'Vuelven al stock cuando la web confirme la anulación; si el pedido ya había salido, no');
     p.webAnulado=true; p.webAnuladoEn=p.webAnuladoEn||Date.now(); p.estado='caducado'; p.lastModified=Date.now();
     if(webAnulAvisable(p)) p.webAnulPend=true;   /* v127 · el correo sale cuando la web ya lo marca como anulado */
-    /* v128 · pendiente de sincronizar hasta que la web lo confirme y, si se repone, hasta publicar ese stock */
+    /* v128 · pendiente de sincronizar hasta que la web lo confirme. v130 · el stock, también: se repone al confirmarse */
     p.webAnulNubePend=true; delete p.webAnulConflicto;
-    if(reponer) p.webAnulStockPend=true;
+    if(reponer) p.webAnulRepo=reponer.map(function(l){ return {talla:l.talla, cant:l.cant}; });
     p.notas=(p.notas||'')+'\n🚫 ANULADO el '+new Date().toLocaleDateString('es-ES')+' desde Gestión de pedidos web Express'
-      +(reponer?' · stock repuesto':' · stock SIN reponer');
+      +(reponer?' · stock: se repone al confirmarse en la web':' · stock SIN reponer');
     saveArchivo(arr);
     if(typeof updateArchBadge==='function') updateArchBadge();
     if(typeof renderArchivo==='function') renderArchivo();
-    if(reponer) webExpReponer(reponer, p.webNumero, p).then(function(ok){ if(ok) webAnulApunta(p.id, function(x){ delete x.webAnulStockPend; }); });
     exiLibroWeb(p.webNumero,'fuera');
     pintarCurso();
-    if(!db||!auth||!auth.currentUser){ mostrarToast('🚫 Anulado aquí. Sin conexión: queda «pendiente de sincronizar» y se marcará en la web solo, al volver a conectar.'); return; }
+    if(!db||!auth||!auth.currentUser){ mostrarToast('🚫 Anulado aquí. Sin conexión: queda «pendiente de sincronizar»'+(reponer?' y el stock se repondrá cuando la web lo confirme':'')+'. Se completa solo al volver a conectar.'); return; }
     webAnulNube(p, webExpNubeDoc);
   };
   /* Eliminar: SOLO pruebas. Borrado definitivo con doble confirmación.
@@ -9192,6 +9270,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
         +'<div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap;">'
         +'<button class="btn-drive-save" data-propdf="'+p.id+'" style="background:#1A2F6B;font-size:9.5px;padding:4px 9px;">📄 PDF</button>'
         +(!p.webAnulado?'<button class="btn-drive-save" data-prodesarch="'+p.id+'" style="background:#6A6A78;font-size:9.5px;padding:4px 9px;">↩ Desarchivar</button>':'')
+        +webAnulBotonRevisar(p)   /* v130 */
         +(proGestion?'<button class="btn-drive-save" data-proeliminar="'+p.id+'" style="background:#A02020;font-size:9.5px;padding:4px 9px;">🗑 Eliminar</button>':'')
         +'</div></div>';
     }).join('');
@@ -9219,6 +9298,7 @@ initSelects();initEngSelects();updateConfortUI();updateEngSelects();updateArchBa
       +(webAnulAvisable(p)
         ? '· En la web quedará marcado como ANULADO y se avisará al profesional por email ('+p.webEmail+').\n'
         : '· En la web quedará marcado como ANULADO (sin email: '+(p.webEmail?'es una dirección de Syccoro, pedido de prueba':'el pedido no tiene correo')+').\n')
+      +'· Primero se comprueba en la web que no haya salido ya: si figura ENVIADO, no se anula allí.\n'
       +'· Aquí el presupuesto pasa a CADUCADO y sale del Pedido del Día.\n'
       +'· Queda rastro; esto NO borra nada.\n\n¿Continuar?')) return;
     p.webAnulado=true; p.webAnuladoEn=p.webAnuladoEn||Date.now(); p.estado='caducado'; p.lastModified=Date.now();
